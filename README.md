@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.40.3 Live view watch for cameras that open black
+## Current milestone: 1.40.4 Live view no longer stays dark (delay buffer fix)
 
-1.40.3 adds a live view watch for USB cameras, such as the ELP AR0234 global shutter camera, whose capture screen stays dark while the camera is sending pictures (the screen header shows the signal) until the screen layout is changed. After a camera connects, Cassette Motion Pro checks that its pictures are actually painted on screen: after 3 seconds without one it refreshes the view, and after 6 seconds it reconnects the camera once, which is what changing the layout did by hand. Each step is written to the normal log as a warning with the display state (display timer, pictures handed to the view and painted, delay buffer, view size and visibility, picture position), so the cause can be read from the log. It keeps 1.40.2's refit of a picture saved off screen and the restart of a camera that sends nothing.
+1.40.4 fixes the cause of USB cameras such as the ELP AR0234 global shutter camera opening dark until the screen layout was changed. In the Delay and Scheduled recording modes the live picture goes through the delay buffer, which a background thread fills. When the buffer is resized (as happens at start-up and on layout changes) the upstream code asks that thread to pause and waits 1.25 seconds; a camera that is slow to send its first picture made the wait time out, the resize was skipped, and the thread paused after the next picture and was never switched back on, so the screen stayed dark until the next layout change resized the buffer again. The capture screen now finishes the resize and switches the thread back on as soon as it has paused. A camera that sends nothing at a frame rate its format does not list (the ELP sends nothing at 1080p 60 fps; it lists only 120) is now switched to the listed rate. The 1.40.3 live view watch, refit and camera restart stay as safety nets.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.

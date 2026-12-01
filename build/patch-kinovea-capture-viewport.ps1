@@ -6,7 +6,12 @@
 # every resize of the capture view.
 # It also watches each newly connected camera: if no picture has been painted after 3 s it refreshes the view, and
 # after 6 s it reconnects the camera once (what changing the screen layout did by hand). Each step is logged as a
-# warning with the display state, so the cause can be read from the normal log. Fails loudly if upstream changed.
+# warning with the display state, so the cause can be read from the normal log.
+# It also keeps the delay buffer's background thread running. When the buffer is resized (for example a screen layout
+# change at start-up) upstream asks that thread to pause and waits 1.25 s; a camera that is slow to send its first
+# picture makes the wait time out, the resize is skipped, and the thread pauses after the next picture and is never
+# switched back on, so the live view stays dark until the next resize. The capture screen now finishes the resize and
+# switches the thread back on as soon as it has paused. Fails loudly if upstream changed.
 param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 )
@@ -104,6 +109,41 @@ $watch = @'
         private readonly Stopwatch cassetteViewClock = new Stopwatch();
         private int cassetteDisplayedFrames, cassetteViewStage, cassetteReconnects;
         private string cassetteWatchedCamera;
+        private bool cassetteDelayerNeedsRealloc;
+        private readonly Stopwatch cassetteDelayerRestartClock = Stopwatch.StartNew();
+
+        // Runs on the UI thread from SlowTick while a camera is connected.
+        // In Delay / Scheduled recording modes the delay buffer is filled by the ConsumerDelayer thread. If that thread
+        // has paused (a resize asked it to and then gave up waiting, or it stopped after a push error), finish the
+        // resize, or switch it back on. At most once a second.
+        private void CassetteKeepDelayerRunning()
+        {
+            try
+            {
+                if (recordingMode != CaptureRecordingMode.Delay && recordingMode != CaptureRecordingMode.Scheduled) return;
+                if (consumerDelayer == null || !consumerDelayer.Started || consumerDelayer.Active) return;
+                if (cassetteDelayerRestartClock.ElapsedMilliseconds < 1000) return;
+                cassetteDelayerRestartClock.Restart();
+
+                if (cassetteDelayerNeedsRealloc)
+                {
+                    cassetteDelayerNeedsRealloc = false;
+                    log.WarnFormat("Delay buffer of {0} paused after a resize that timed out. Finishing the resize.", cameraSummary.Alias);
+                    AllocateDelayer();
+                }
+
+                if (!consumerDelayer.Active)
+                {
+                    log.WarnFormat("Delay buffer of {0} is paused while the camera is connected. Switching it back on.", cameraSummary.Alias);
+                    consumerDelayer.PrepareDelay(delayer);
+                    consumerDelayer.Activate();
+                }
+            }
+            catch (Exception ex)
+            {
+                log.ErrorFormat("Could not restart the delay buffer: {0}", ex.Message);
+            }
+        }
 
         private void CassetteStartViewWatch()
         {
@@ -193,3 +233,13 @@ $watch = @'
 Edit-File $capture `
     'private void SlowTick()' `
     $watch.Replace("`n", "`r`n").Replace("`r`r`n", "`r`n")
+
+# 9. Remember a resize that could not wait for the delay buffer thread.
+Edit-File $capture `
+    'log.ErrorFormat("Failure to deactivate consumer delayer before memory re-allocation.");' `
+    ('log.ErrorFormat("Failure to deactivate consumer delayer before memory re-allocation.");' + "`r`n" + '                    cassetteDelayerNeedsRealloc = true;')
+
+# 10. Keep the delay buffer thread running, on every display tick while connected.
+Edit-File $capture `
+    '// Get the displayed frame.' `
+    ('CassetteKeepDelayerRunning();' + "`r`n`r`n" + '            // Get the displayed frame.')

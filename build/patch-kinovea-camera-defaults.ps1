@@ -190,6 +190,17 @@ $helpers = @'
                     {
                         DeviceHelper.StopDevice(device);
                         if (cassetteStopping) return;
+                        // A frame rate the media type does not list can make the camera send nothing (the ELP AR0234
+                        // lists 1920x1080 MJPG at 120 fps only and sends nothing at 60). Use the listed rate instead.
+                        AForge.Video.DirectShow.VideoCapabilities cap = device.VideoResolution;
+                        SpecificInfo info = summary.Specific as SpecificInfo;
+                        if (cap != null && info != null && info.SelectedFramerate > 0 && Math.Abs(info.SelectedFramerate - cap.AverageFrameRate) > 1)
+                        {
+                            log.WarnFormat("{0} sends nothing at {1:0.###} fps; using the {2:0.###} fps this media type lists.", summary.Alias, info.SelectedFramerate, cap.AverageFrameRate);
+                            device.SetMediaTypeAndFramerate(cap.Index, cap.AverageFrameRate);
+                            info.SelectedFramerate = (float)cap.AverageFrameRate;
+                            resultingFramerate = (float)cap.AverageFrameRate;
+                        }
                         device.Start();
                     }
                     catch (Exception e)
