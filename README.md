@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.40.6 Live camera picture centred and fitted
+## Current milestone: 1.40.7 Live joints start on the bike in the middle of the picture
 
-1.40.6 centres the live camera picture in its capture screen and makes it as large as the screen allows. Kinovea remembers where each camera's picture was drawn and reused that position even after the screen got bigger, so a picture saved in a narrower layout stayed small at the left edge (for example 700×394 in a 1404×590 screen). Whenever the whole picture is visible but off centre or smaller than it could be, it is now fitted, both when a camera opens and whenever the screen changes size; a picture zoomed in past the screen edges is left as it is. 1.40.5 fixed the live view staying dark for cameras that are slow to send their first picture, such as the ELP AR0234 global shutter camera.
+1.40.7 makes the live joint figure start on the rider on the bike in the middle of the camera picture. When the live joints start, or lose the rider, they now look first at a square in the middle of the picture (as tall as the picture), where the bike is in a normal fit setup, and search the whole picture only if nobody is found there; before, they searched the whole wide picture at once and could start on another bike, a trainer stand or a person at the side. Once the rider is found they are followed as before. 1.40.6 centred the live camera picture and fitted it to the screen.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.
