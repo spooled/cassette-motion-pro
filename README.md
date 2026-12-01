@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.40.5 Slow-starting cameras are left to start
+## Current milestone: 1.40.6 Live camera picture centred and fitted
 
-1.40.5 keeps the 1.40.4 delay buffer fix (the live view of a camera that is slow to send its first picture, such as the ELP AR0234 global shutter camera, no longer stays dark until the screen layout is changed) and removes the automatic camera restarts added in 1.40.2 and 1.40.3. The ELP takes several seconds to send its first picture, and restarting it after 3 seconds, then reconnecting it after 6, kept it from ever starting. A camera that has sent nothing after 10 seconds is now only logged, with the formats it offers; the one exception is a frame rate its format does not list, which is replaced once by the listed rate (the ELP sends nothing at 1080p 60 fps; it lists only 120).
+1.40.6 centres the live camera picture in its capture screen and makes it as large as the screen allows. Kinovea remembers where each camera's picture was drawn and reused that position even after the screen got bigger, so a picture saved in a narrower layout stayed small at the left edge (for example 700×394 in a 1404×590 screen). Whenever the whole picture is visible but off centre or smaller than it could be, it is now fitted, both when a camera opens and whenever the screen changes size; a picture zoomed in past the screen edges is left as it is. 1.40.5 fixed the live view staying dark for cameras that are slow to send their first picture, such as the ELP AR0234 global shutter camera.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.

@@ -2,8 +2,9 @@
 # Upstream saves where each camera's picture was drawn (CameraSummary.DisplayRectangle) and reuses it on the next
 # connection, checking only its aspect ratio. A position saved in another layout, or while the capture screen had no
 # size yet, draws the picture outside the visible area, so the screen stays dark until the layout is changed.
-# This refits the picture to the screen when the saved position is mostly off screen or tiny, on connection and on
-# every resize of the capture view.
+# This refits the picture to the screen when the saved position is mostly off screen or tiny, and centres and fits it
+# when the whole picture is visible but off centre or smaller than the view allows (a zoom past the view edges is
+# kept), on connection and on every resize of the capture view.
 # It also watches each newly connected camera: if no picture has been painted after 3 s it refreshes the view, and
 # after 15 s it logs the display state as an error (it does not reconnect: that interrupts cameras that are slow to
 # send their first picture). Each step is logged with the display state, so the cause can be read from the normal log.
@@ -47,13 +48,26 @@ $helper = @'
             if (referenceSize.Width <= 0 || referenceSize.Height <= 0 || this.Width < 16 || this.Height < 16)
                 return false;
 
+            // Where the picture goes when it is fitted: centred, as large as fits (or actual size if smaller).
+            Rectangle fitted;
+            if (referenceSize.FitsIn(this.Size))
+                fitted = new Rectangle((this.Width - referenceSize.Width) / 2, (this.Height - referenceSize.Height) / 2, referenceSize.Width, referenceSize.Height);
+            else
+                fitted = UIHelper.RatioStretch(referenceSize, this.Size);
+
             // Lost: almost no size, or less than a quarter of the picture (or of the view, when zoomed in) is visible.
             Rectangle visible = Rectangle.Intersect(displayRectangle, this.ClientRectangle);
             double shown = (double)visible.Width * visible.Height;
             double drawn = (double)displayRectangle.Width * displayRectangle.Height;
             double view = (double)this.ClientRectangle.Width * this.ClientRectangle.Height;
             bool lost = displayRectangle.Width < 16 || displayRectangle.Height < 16 || shown < 0.25 * Math.Min(drawn, view);
-            if (!lost)
+
+            // Not fitted: the whole picture is visible but it is off centre or smaller than it could be (for example a
+            // position saved in a narrower layout). A picture zoomed in past the view edges is the user's choice and is kept.
+            bool insideView = this.ClientRectangle.Contains(displayRectangle);
+            bool offFit = Math.Abs(displayRectangle.X - fitted.X) > 2 || Math.Abs(displayRectangle.Y - fitted.Y) > 2 ||
+                          Math.Abs(displayRectangle.Width - fitted.Width) > 2 || Math.Abs(displayRectangle.Height - fitted.Height) > 2;
+            if (!lost && !(insideView && offFit))
                 return false;
 
             Rectangle before = displayRectangle;
@@ -61,7 +75,10 @@ $helper = @'
             controller.UpdateDisplayRectangle(displayRectangle);
             ForceZoomValue();
             Invalidate();
-            cassetteLog.WarnFormat("Live picture was drawn at {0} in a {1}x{2} view; refitted to {3}.", before, this.Width, this.Height, displayRectangle);
+            if (lost)
+                cassetteLog.WarnFormat("Live picture was drawn at {0} in a {1}x{2} view; refitted to {3}.", before, this.Width, this.Height, displayRectangle);
+            else
+                cassetteLog.InfoFormat("Live picture centred and fitted: {0} -> {1} in a {2}x{3} view.", before, displayRectangle, this.Width, this.Height);
             return true;
         }
         // ---- end Cassette Motion Pro ----
