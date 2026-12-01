@@ -5,9 +5,9 @@
 # cameras.
 # - A camera already saved in a raw mode that is slow (under 25 fps) or HD size or larger is moved once to a fast
 #   MJPG mode when it has one (listed in camera-format-upgrades.txt, so a raw mode chosen again later is kept).
-# - A camera that sends no frame within 3 s of starting is restarted, up to twice (the first start after the camera
-#   list's thumbnail can stay black; a second start works). Each restart and a final failure are logged as warnings
-#   with the camera's media types, so they show in the normal log without debug logging.
+# - A camera that sends no frame within 10 s is logged (with its media types) as an error. It is not restarted:
+#   the ELP AR0234 takes several seconds to send its first picture and restarts kept it from ever starting. Only a
+#   frame rate its media type does not list is replaced, once, by the listed rate.
 # It also logs every media type the camera offers (debug log). Fails loudly if upstream changed.
 param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
@@ -53,7 +53,7 @@ $helpers = @'
         private readonly object cassetteWatchLock = new object();
         private int cassetteRestarts;
         private bool cassetteStopping;
-        private const int CassetteFirstFrameWaitMs = 3000, CassetteMaxRestarts = 2;
+        private const int CassetteFirstFrameWaitMs = 10000;
 
         // The fastest full-HD mode (see CassettePickFastMediaType), logged.
         private static AForge.Video.DirectShow.VideoCapabilities CassettePickDefaultMediaType(AForge.Video.DirectShow.VideoCapabilities[] caps, string alias)
@@ -158,7 +158,10 @@ $helpers = @'
             }
         }
 
-        // Started by Start(): wait for the first frame, restarting the camera if none comes.
+        // Started by Start(): note when the camera has sent nothing for a while. The camera is not restarted, because
+        // some cameras (the ELP AR0234) take several seconds to send their first picture and a restart starts that
+        // wait again. The only exception: a frame rate the media type does not list is replaced, once, by the listed
+        // rate (the ELP lists 1920x1080 MJPG at 120 fps only and sends nothing at 60).
         private void CassetteWatchFirstFrame()
         {
             lock (cassetteWatchLock)
@@ -181,26 +184,22 @@ $helpers = @'
             {
                 if (cassetteStopping || receivedFirstFrame || !grabbing) return;
                 string format = CassetteCurrentFormat();
-                if (cassetteRestarts < CassetteMaxRestarts)
+                AForge.Video.DirectShow.VideoCapabilities cap = null;
+                SpecificInfo info = summary.Specific as SpecificInfo;
+                try { cap = device.VideoResolution; } catch (Exception) { }
+                bool unlistedRate = cap != null && info != null && info.SelectedFramerate > 0 && Math.Abs(info.SelectedFramerate - cap.AverageFrameRate) > 1;
+                if (unlistedRate && cassetteRestarts == 0)
                 {
                     cassetteRestarts++;
-                    log.WarnFormat("No frames from {0} ({1}) after {2} s. Restarting the camera ({3} of {4}).",
-                        summary.Alias, format, CassetteFirstFrameWaitMs / 1000, cassetteRestarts, CassetteMaxRestarts);
+                    log.WarnFormat("No frames from {0} ({1}) after {2} s. It may not support {3:0.###} fps; restarting it once at the {4:0.###} fps this media type lists.",
+                        summary.Alias, format, CassetteFirstFrameWaitMs / 1000, info.SelectedFramerate, cap.AverageFrameRate);
                     try
                     {
                         DeviceHelper.StopDevice(device);
                         if (cassetteStopping) return;
-                        // A frame rate the media type does not list can make the camera send nothing (the ELP AR0234
-                        // lists 1920x1080 MJPG at 120 fps only and sends nothing at 60). Use the listed rate instead.
-                        AForge.Video.DirectShow.VideoCapabilities cap = device.VideoResolution;
-                        SpecificInfo info = summary.Specific as SpecificInfo;
-                        if (cap != null && info != null && info.SelectedFramerate > 0 && Math.Abs(info.SelectedFramerate - cap.AverageFrameRate) > 1)
-                        {
-                            log.WarnFormat("{0} sends nothing at {1:0.###} fps; using the {2:0.###} fps this media type lists.", summary.Alias, info.SelectedFramerate, cap.AverageFrameRate);
-                            device.SetMediaTypeAndFramerate(cap.Index, cap.AverageFrameRate);
-                            info.SelectedFramerate = (float)cap.AverageFrameRate;
-                            resultingFramerate = (float)cap.AverageFrameRate;
-                        }
+                        device.SetMediaTypeAndFramerate(cap.Index, cap.AverageFrameRate);
+                        info.SelectedFramerate = (float)cap.AverageFrameRate;
+                        resultingFramerate = (float)cap.AverageFrameRate;
                         device.Start();
                     }
                     catch (Exception e)
@@ -210,8 +209,8 @@ $helpers = @'
                     CassetteArmWatch();
                     return;
                 }
-                log.ErrorFormat("No frames from {0} ({1}) after {2} restarts. Use a USB 3 (blue) port directly on the computer, not a hub, close other programs that use the camera, and choose an MJPG 1920x1080 media type in the camera settings.",
-                    summary.Alias, format, CassetteMaxRestarts);
+                log.ErrorFormat("No frames from {0} ({1}) after {2} s. Use a USB 3 (blue) port directly on the computer, not a hub, close other programs that use the camera, and choose an MJPG media type the camera lists, at its listed frame rate.",
+                    summary.Alias, format, CassetteFirstFrameWaitMs / 1000);
                 CassetteLogMediaTypesAsWarning();
             }
         }

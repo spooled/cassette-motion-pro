@@ -5,8 +5,8 @@
 # This refits the picture to the screen when the saved position is mostly off screen or tiny, on connection and on
 # every resize of the capture view.
 # It also watches each newly connected camera: if no picture has been painted after 3 s it refreshes the view, and
-# after 6 s it reconnects the camera once (what changing the screen layout did by hand). Each step is logged as a
-# warning with the display state, so the cause can be read from the normal log.
+# after 15 s it logs the display state as an error (it does not reconnect: that interrupts cameras that are slow to
+# send their first picture). Each step is logged with the display state, so the cause can be read from the normal log.
 # It also keeps the delay buffer's background thread running. When the buffer is resized (for example a screen layout
 # change at start-up) upstream asks that thread to pause and waits 1.25 s; a camera that is slow to send its first
 # picture makes the wait time out, the resize is skipped, and the thread pauses after the next picture and is never
@@ -107,7 +107,7 @@ $watch = @'
         // ---- Cassette Motion Pro: live view watch ----
         private System.Windows.Forms.Timer cassetteViewWatch;
         private readonly Stopwatch cassetteViewClock = new Stopwatch();
-        private int cassetteDisplayedFrames, cassetteViewStage, cassetteReconnects;
+        private int cassetteDisplayedFrames, cassetteViewStage;
         private string cassetteWatchedCamera;
         private bool cassetteDelayerNeedsRealloc;
         private readonly Stopwatch cassetteDelayerRestartClock = Stopwatch.StartNew();
@@ -154,7 +154,7 @@ $watch = @'
                 cassetteViewWatch.Tick += CassetteViewWatch_Tick;
             }
             string id = cameraSummary == null ? null : cameraSummary.Identifier;
-            if (id != cassetteWatchedCamera) { cassetteWatchedCamera = id; cassetteReconnects = 0; }
+            cassetteWatchedCamera = id;
             cassetteDisplayedFrames = 0;
             cassetteViewStage = 0;
             if (viewportController.View != null) viewportController.View.CassettePaintedFrames = 0;
@@ -172,7 +172,6 @@ $watch = @'
                 {
                     if (cassetteViewStage > 0)
                         log.WarnFormat("Live view of {0} shows the picture now (after step {1}). {2}", cameraSummary.Alias, cassetteViewStage, CassetteViewState());
-                    cassetteReconnects = 0;
                     cassetteViewWatch.Stop();
                     return;
                 }
@@ -187,19 +186,12 @@ $watch = @'
                     view.Invalidate();
                     view.Update();
                 }
-                else if (cassetteViewStage == 1 && ms >= 6000)
+                else if (cassetteViewStage == 1 && ms >= 15000)
                 {
+                    // Log only: reconnecting interrupts cameras that are slow to send their first picture.
                     cassetteViewStage = 2;
                     cassetteViewWatch.Stop();
-                    if (cassetteReconnects >= 1)
-                    {
-                        log.ErrorFormat("Live view of {0} still has no picture after reconnecting. {1}", cameraSummary.Alias, CassetteViewState());
-                        return;
-                    }
-                    cassetteReconnects++;
-                    log.WarnFormat("Live view of {0} still has no picture after 6 s. {1} Reconnecting the camera.", cameraSummary.Alias, CassetteViewState());
-                    Disconnect();
-                    Connect();
+                    log.ErrorFormat("Live view of {0} still has no picture after 15 s. {1}", cameraSummary.Alias, CassetteViewState());
                 }
             }
             catch (Exception ex)

@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.40.4 Live view no longer stays dark (delay buffer fix)
+## Current milestone: 1.40.5 Slow-starting cameras are left to start
 
-1.40.4 fixes the cause of USB cameras such as the ELP AR0234 global shutter camera opening dark until the screen layout was changed. In the Delay and Scheduled recording modes the live picture goes through the delay buffer, which a background thread fills. When the buffer is resized (as happens at start-up and on layout changes) the upstream code asks that thread to pause and waits 1.25 seconds; a camera that is slow to send its first picture made the wait time out, the resize was skipped, and the thread paused after the next picture and was never switched back on, so the screen stayed dark until the next layout change resized the buffer again. The capture screen now finishes the resize and switches the thread back on as soon as it has paused. A camera that sends nothing at a frame rate its format does not list (the ELP sends nothing at 1080p 60 fps; it lists only 120) is now switched to the listed rate. The 1.40.3 live view watch, refit and camera restart stay as safety nets.
+1.40.5 keeps the 1.40.4 delay buffer fix (the live view of a camera that is slow to send its first picture, such as the ELP AR0234 global shutter camera, no longer stays dark until the screen layout is changed) and removes the automatic camera restarts added in 1.40.2 and 1.40.3. The ELP takes several seconds to send its first picture, and restarting it after 3 seconds, then reconnecting it after 6, kept it from ever starting. A camera that has sent nothing after 10 seconds is now only logged, with the formats it offers; the one exception is a frame rate its format does not list, which is replaced once by the listed rate (the ELP sends nothing at 1080p 60 fps; it lists only 120).
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.
