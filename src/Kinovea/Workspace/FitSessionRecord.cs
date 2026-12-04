@@ -142,6 +142,7 @@ namespace CassetteMotionPro.Workspace
         public string SizingBarReach { get; set; }
         public string SizingPadRise { get; set; }
         public string SizingHeadsetStack { get; set; }
+        public string SizingSaddleHeight { get; set; }
         public string SizingSummary { get; set; }
         public bool HideSizingInReport { get; set; }
 

@@ -38,12 +38,15 @@ namespace CassetteMotionPro.Workspace
         public double HeadTubeAngle = double.NaN;  // degrees
         public double BarReach = double.NaN;       // mm, stem clamp to the front of the bar (drop bars); Triathlon / TT: pad centre ahead of the stem clamp (negative = behind)
         public double PadRise = double.NaN;        // Triathlon / TT: top of the elbow pad above the stem clamp centre, mm
+        public double SaddleHeight = double.NaN;   // optional, mm, BB centre to saddle top along the seat tube (a known saddle height); NaN = saddle factor × inseam
         public double HeadsetStack = double.NaN;   // mm along the steerer from the top of the head tube to the stem clamp centre, not counting spacers (headset cover + half the stem clamp)
     }
 
     public sealed class BikeSizingResult
     {
         public double SaddleHeight;      // BB centre to saddle top along the seat tube
+        public double FormulaSaddleHeight;   // saddle factor × inseam, for comparison when a saddle height was entered
+        public bool SaddleHeightEntered;     // true when SaddleHeight came from the input, not the formula
         public double HandlebarX, HandlebarY;
         public double HandlebarXMin, HandlebarXMax, HandlebarYMin, HandlebarYMax;
         public double SaddleToHandDrop;  // saddle top height minus hand height (positive = hands lower)
@@ -182,7 +185,11 @@ namespace CassetteMotionPro.Workspace
             r.AeroPads = p.AeroPads;
 
             // Saddle height (LeMond 0.883 × inseam for road) and the seated hip joint just above the saddle.
-            r.SaddleHeight = p.SaddleFactor * input.Inseam;
+            r.FormulaSaddleHeight = p.SaddleFactor * input.Inseam;
+            r.SaddleHeightEntered = !double.IsNaN(input.SaddleHeight) && !double.IsInfinity(input.SaddleHeight) && input.SaddleHeight > 0;
+            r.SaddleHeight = r.SaddleHeightEntered ? input.SaddleHeight : r.FormulaSaddleHeight;
+            if (r.SaddleHeightEntered && (r.SaddleHeight < 0.80 * input.Inseam || r.SaddleHeight > 1.05 * input.Inseam))
+                r.Warnings.Add("The saddle height entered is unusual for this inseam (usually 85–100% of it). Check both measurements.");
             double seat = Radians(p.SeatAngle);
             double saddleX = -r.SaddleHeight * Math.Cos(seat);
             double saddleY = r.SaddleHeight * Math.Sin(seat);

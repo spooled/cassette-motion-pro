@@ -25,7 +25,7 @@ namespace CassetteMotionPro.Workspace
         private readonly FitSessionRecord session;
         private readonly string measuredX, measuredY, measuredLabel;
 
-        private readonly TextBox height = new TextBox(), inseam = new TextBox(), sternum = new TextBox(), arm = new TextBox(), shoulders = new TextBox();
+        private readonly TextBox height = new TextBox(), inseam = new TextBox(), sternum = new TextBox(), arm = new TextBox(), shoulders = new TextBox(), saddle = new TextBox();
         private readonly ComboBox flexibility = new ComboBox(), bikeType = new ComboBox(), style = new ComboBox();
         private readonly TextBox backAngle = new TextBox(), shoulderAngle = new TextBox();
         private readonly TextBox stemLength = new TextBox(), stemAngle = new TextBox(), spacers = new TextBox(), headTube = new TextBox(), barReach = new TextBox(), padRise = new TextBox(), headset = new TextBox();
@@ -98,6 +98,7 @@ namespace CassetteMotionPro.Workspace
             Section(inputs, "Bike and riding");
             Choice(inputs, "Bike type", bikeType, new object[] { "Road", "Gravel", "Mountain", "Triathlon / TT" }, "Triathlon / TT sizes the elbow pads (pad stack and reach) instead of the hands.");
             Choice(inputs, "Riding style", style, new object[] { "Performance", "Endurance", "Comfort" }, "Performance: lower and longer. Comfort: more upright.");
+            Field(inputs, "Known saddle height (mm)", saddle, "Optional. BB centre to the top of the saddle along the seat tube, if you already know it (current bike or an earlier fit). Leave empty to work it out from the inseam (0.883 × inseam on a road bike). The inseam still sets the torso length.");
 
             Section(inputs, "Position targets (defaults follow the choices above)");
             Field(inputs, "Back angle (°)", backAngle, "Hip to shoulder line above horizontal, on the hoods (grips for mountain).");
@@ -161,7 +162,7 @@ namespace CassetteMotionPro.Workspace
                 TextBox current = box;
                 current.TextChanged += delegate { if (!filling) edited.Add(current); Recalculate(); };
             }
-            foreach (TextBox box in new TextBox[] { height, inseam, sternum, arm, shoulders })
+            foreach (TextBox box in new TextBox[] { height, inseam, sternum, arm, shoulders, saddle })
                 box.TextChanged += delegate { Recalculate(); };
             Recalculate();
         }
@@ -222,6 +223,7 @@ namespace CassetteMotionPro.Workspace
             sternum.Text = Millimetres(s.RiderSternalNotchHeight);
             arm.Text = Millimetres(s.RiderArmLength);
             shoulders.Text = Millimetres(s.RiderShoulderWidth);
+            saddle.Text = s.SizingSaddleHeight ?? string.Empty;
             Choose(flexibility, s.RiderFlexibility, "Average");
             string type = s.SizingBikeType;
             if (string.IsNullOrWhiteSpace(type)) type = string.IsNullOrWhiteSpace(s.FitProtocolBikeType) ? s.FitTemplateBikeType : s.FitProtocolBikeType;
@@ -331,6 +333,7 @@ namespace CassetteMotionPro.Workspace
             input.BarReach = Optional(barReach);
             input.PadRise = Optional(padRise);
             input.HeadsetStack = Optional(headset);
+            input.SaddleHeight = Optional(saddle);
 
             BikeSizingResult r;
             string error;
@@ -347,7 +350,10 @@ namespace CassetteMotionPro.Workspace
             string yName = r.AeroPads ? "Pad stack (Y)      " : "Handlebar Y        ";
             text.AppendLine("BIKE SIZING ESTIMATE — " + input.BikeType + ", " + input.Style.ToLowerInvariant() + ", " + input.Flexibility.ToLowerInvariant() + " flexibility");
             text.AppendLine();
-            text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   BB centre to saddle top along the seat tube");
+            if (r.SaddleHeightEntered)
+                text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   entered (the inseam formula would give " + Math.Round(r.FormulaSaddleHeight).ToString("0") + " mm)");
+            else
+                text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   BB centre to saddle top along the seat tube (from the inseam)");
             text.AppendLine();
             text.AppendLine((r.AeroPads ? "PADS — " : "HANDS — ") + hands + ", measured from the BB centre");
             text.AppendLine(xName + Mm(r.HandlebarX) + "   range " + Range(r.HandlebarXMin, r.HandlebarXMax));
@@ -513,6 +519,7 @@ namespace CassetteMotionPro.Workspace
             session.RiderSternalNotchHeight = sternum.Text.Trim();
             session.RiderArmLength = arm.Text.Trim();
             session.RiderShoulderWidth = shoulders.Text.Trim();
+            session.SizingSaddleHeight = saddle.Text.Trim();
             session.RiderFlexibility = Selected(flexibility);
             session.SizingBikeType = Selected(bikeType);
             session.SizingRidingStyle = Selected(style);
