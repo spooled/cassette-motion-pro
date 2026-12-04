@@ -38,11 +38,15 @@ namespace CassetteMotionPro.Workspace
         public double HeadTubeAngle = double.NaN;  // degrees
         public double BarReach = double.NaN;       // mm, stem clamp to the front of the bar (drop bars); Triathlon / TT: pad centre ahead of the stem clamp (negative = behind)
         public double PadRise = double.NaN;        // Triathlon / TT: top of the elbow pad above the stem clamp centre, mm
+        public double SaddleHeight = double.NaN;   // optional, mm, BB centre to saddle top along the seat tube (a known saddle height); NaN = saddle factor × inseam
+        public double HeadsetStack = double.NaN;   // mm along the steerer from the top of the head tube to the stem clamp centre, not counting spacers (headset cover + half the stem clamp)
     }
 
     public sealed class BikeSizingResult
     {
         public double SaddleHeight;      // BB centre to saddle top along the seat tube
+        public double FormulaSaddleHeight;   // saddle factor × inseam, for comparison when a saddle height was entered
+        public bool SaddleHeightEntered;     // true when SaddleHeight came from the input, not the formula
         public double HandlebarX, HandlebarY;
         public double HandlebarXMin, HandlebarXMax, HandlebarYMin, HandlebarYMax;
         public double SaddleToHandDrop;  // saddle top height minus hand height (positive = hands lower)
@@ -54,12 +58,15 @@ namespace CassetteMotionPro.Workspace
         public double SeatAngle;                 // seat tube angle the estimate assumes
         public double HandForward, HandUp;       // hand contact point relative to the bar clamp centre (not counting bar reach); Triathlon / TT: HandUp is the pad rise
         public bool AeroPads;                    // Triathlon / TT: the contact point is the centre of the elbow pad, not the hands
+        public double HeadsetStack;              // headset cover + half the stem clamp, mm along the steerer (not counting spacers)
         public List<string> Warnings = new List<string>();
     }
 
     public static class BikeSizing
     {
-        public const double SpacerToStemCentre = 30.0; // headset top cap plus half the stem's clamp height
+        // Top of the head tube to the stem clamp centre along the steerer, not counting spacers: headset cover plus half the
+        // stem clamp. 55 mm suits modern integrated headsets (a Retül fit of a 190 cm rider on a road frame worked out at 58).
+        public const double DefaultHeadsetStack = 55.0;
         public const double BackSpread = 2.0, ShoulderSpread = 2.5;  // degrees either way for the ranges
         // Triathlon / TT: the pad supports the forearm just ahead of the elbow. Centre of the pad's top surface
         // relative to the elbow joint centre (forearm resting on it).
@@ -157,7 +164,7 @@ namespace CassetteMotionPro.Workspace
             result = null;
             error = null;
             if (input == null) { error = "No measurements."; return false; }
-            if (!(input.Height >= 1200 && input.Height <= 2200)) { error = "Height should be between 120 and 220 cm."; return false; }
+            if (!(input.Height >= 1200 && input.Height <= 2200)) { error = "Height should be between 1200 and 2200 mm (enter millimetres: 1750 for a 175 cm rider)."; return false; }
             if (!(input.Inseam >= 0.38 * input.Height && input.Inseam <= 0.56 * input.Height)) { error = "Inseam looks wrong for this height (usually 44–50% of height). Measure floor to crotch with a book pressed up firmly."; return false; }
             if (!(input.SternalNotch >= 0.74 * input.Height && input.SternalNotch <= 0.88 * input.Height)) { error = "Floor to sternal notch looks wrong for this height (usually about 82% of height)."; return false; }
             if (!(input.ArmLength >= 0.30 * input.Height && input.ArmLength <= 0.45 * input.Height)) { error = "Arm length looks wrong for this height (shoulder bony point to centre of a closed fist is usually about 37% of height)."; return false; }
@@ -174,10 +181,15 @@ namespace CassetteMotionPro.Workspace
             r.SeatAngle = p.SeatAngle;
             r.HandForward = p.HandForward;
             r.HandUp = p.AeroPads ? Pick(input.PadRise, p.HandUp) : p.HandUp;
+            r.HeadsetStack = Pick(input.HeadsetStack, DefaultHeadsetStack);
             r.AeroPads = p.AeroPads;
 
             // Saddle height (LeMond 0.883 × inseam for road) and the seated hip joint just above the saddle.
-            r.SaddleHeight = p.SaddleFactor * input.Inseam;
+            r.FormulaSaddleHeight = p.SaddleFactor * input.Inseam;
+            r.SaddleHeightEntered = !double.IsNaN(input.SaddleHeight) && !double.IsInfinity(input.SaddleHeight) && input.SaddleHeight > 0;
+            r.SaddleHeight = r.SaddleHeightEntered ? input.SaddleHeight : r.FormulaSaddleHeight;
+            if (r.SaddleHeightEntered && (r.SaddleHeight < 0.80 * input.Inseam || r.SaddleHeight > 1.05 * input.Inseam))
+                r.Warnings.Add("The saddle height entered is unusual for this inseam (usually 85–100% of it). Check both measurements.");
             double seat = Radians(p.SeatAngle);
             double saddleX = -r.SaddleHeight * Math.Cos(seat);
             double saddleY = r.SaddleHeight * Math.Sin(seat);
@@ -271,7 +283,7 @@ namespace CassetteMotionPro.Workspace
             double clampY = handY - r.HandUp;
             double stemX = clampX - r.StemLength * dirX;
             double stemY = clampY - r.StemLength * dirY;
-            double along = r.Spacers + SpacerToStemCentre;
+            double along = r.Spacers + r.HeadsetStack;
             reach = stemX - along * upX;
             stack = stemY - along * upY;
         }
