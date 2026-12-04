@@ -237,7 +237,7 @@ try {
   }
   $road = Get-Sizing (New-Sizing 'Road' 'Endurance')
   if ([math]::Abs($road.SaddleHeight - 724.06) -gt 0.5) { throw ('Road saddle height should be 0.883 x inseam but was ' + $road.SaddleHeight) }
-  if ($road.FrameStack -lt 530 -or $road.FrameStack -gt 600 -or $road.FrameReach -lt 360 -or $road.FrameReach -gt 400) { throw ('Road endurance frame for 175 cm was stack ' + $road.FrameStack + ' reach ' + $road.FrameReach) }
+  if ($road.FrameStack -lt 495 -or $road.FrameStack -gt 560 -or $road.FrameReach -lt 360 -or $road.FrameReach -gt 400) { throw ('Road endurance frame for 175 cm was stack ' + $road.FrameStack + ' reach ' + $road.FrameReach) }
   if ($road.HandlebarX -lt 520 -or $road.HandlebarX -gt 620 -or $road.HandlebarY -lt 600 -or $road.HandlebarY -gt 720) { throw ('Road hands for 175 cm were at ' + $road.HandlebarX + ',' + $road.HandlebarY) }
   if (-not ($road.HandlebarXMin -le $road.HandlebarX -and $road.HandlebarX -le $road.HandlebarXMax -and $road.FrameStackMin -le $road.FrameStack -and $road.FrameStack -le $road.FrameStackMax)) { throw 'The sizing estimate sits outside its own range.' }
   if ($road.BarWidth -ne 400) { throw ('A 40 cm shoulder width should give a 400 mm road bar but gave ' + $road.BarWidth) }
@@ -256,9 +256,9 @@ try {
   $catalog = [CassetteMotionPro.Workspace.FrameCatalog]::Parse([CassetteMotionPro.Workspace.FrameCatalog]::StarterCsv, $problems)
   if ($problems.Count -ne 0 -or $catalog.Count -ne 19) { throw ('Starter frame list: ' + $catalog.Count + ' frames, problems: ' + ($problems -join '; ')) }
   $roadFrames = [CassetteMotionPro.Workspace.FrameFinder]::Find($road, 'Road', $catalog)
-  if ($roadFrames.Count -lt 3) { throw ('Only ' + $roadFrames.Count + ' road frames fit the 175 cm rider.') }
+  if ($roadFrames.Count -lt 2) { throw ('Only ' + $roadFrames.Count + ' road frames fit the 175 cm rider.') }
   $best = $roadFrames[0]
-  if ($best.Frame.Name -ne 'Giant Defy Advanced S' -or $best.Stem -ne 100 -or $best.Spacers -ne 20) { throw ('Best road frame was ' + $best.Frame.Name + ' with ' + $best.Stem + ' mm stem and ' + $best.Spacers + ' mm spacers.') }
+  if ($best.Frame.Name -ne 'Canyon Endurace CF 2XS' -or $best.Stem -ne 100 -or $best.Spacers -ne 10) { throw ('Best road frame was ' + $best.Frame.Name + ' with ' + $best.Stem + ' mm stem and ' + $best.Spacers + ' mm spacers.') }
   if ([math]::Abs($best.HandMissX) -gt 10 -or [math]::Abs($best.HandMissY) -gt 10) { throw 'Stock parts left the hands more than 10 mm from the estimate.' }
   foreach ($m in $roadFrames) {
     if ($m.Frame.BikeType -ne 'Road') { throw 'A non-road frame was offered for a road bike.' }
@@ -276,7 +276,7 @@ try {
   if (-not $tri.AeroPads -or $tri.BackAngle -ne 18 -or $tri.ShoulderAngle -ne 73) { throw ('Triathlon defaults were back ' + $tri.BackAngle + ', body reach ' + $tri.ShoulderAngle) }
   if ($tri.HandlebarX -lt 400 -or $tri.HandlebarX -gt 460 -or $tri.HandlebarY -lt 560 -or $tri.HandlebarY -gt 630) { throw ('Triathlon pads for 175 cm were at ' + $tri.HandlebarX + ',' + $tri.HandlebarY) }
   if ($tri.SaddleToHandDrop -lt 80 -or $tri.SaddleToHandDrop -gt 150) { throw ('Triathlon saddle-to-pad drop was ' + $tri.SaddleToHandDrop) }
-  if ($tri.FrameStack -lt 470 -or $tri.FrameStack -gt 530 -or $tri.FrameReach -lt 380 -or $tri.FrameReach -gt 430) { throw ('Triathlon frame for 175 cm was stack ' + $tri.FrameStack + ' reach ' + $tri.FrameReach) }
+  if ($tri.FrameStack -lt 450 -or $tri.FrameStack -gt 520 -or $tri.FrameReach -lt 380 -or $tri.FrameReach -gt 440) { throw ('Triathlon frame for 175 cm was stack ' + $tri.FrameStack + ' reach ' + $tri.FrameReach) }
   if ($tri.BarWidth -ne 0) { throw 'A triathlon bike should not get a drop-bar width.' }
   $triRace = Get-Sizing (New-Sizing 'Triathlon / TT' 'Performance')
   $triComfort = Get-Sizing (New-Sizing 'Triathlon / TT' 'Comfort')
@@ -290,6 +290,12 @@ try {
   if ($problems.Count -ne 0 -or $triList[0].BikeType -ne 'Triathlon') { throw ('Triathlon frame list line: ' + ($problems -join '; ')) }
   $triFrames = [CassetteMotionPro.Workspace.FrameFinder]::Find($tri, 'Triathlon / TT', $triList)
   if ($triFrames.Count -ne 1 -or $triFrames[0].Frame.Model -ne 'Aero' -or $triFrames[0].Stem -ne 70 -or $triFrames[0].Spacers -ne 20) { throw ('Triathlon frame matching gave ' + $triFrames.Count + ' frame(s).') }
+  # Headset + stem clamp height: 55 mm by default; a taller stack lowers the frame stack by its vertical share.
+  if ($road.HeadsetStack -ne 55) { throw ('Default headset + stem clamp height was ' + $road.HeadsetStack) }
+  $tall = New-Sizing 'Road' 'Endurance'; $tall.HeadsetStack = 75
+  $tallResult = Get-Sizing $tall
+  $expectedDrop = 20 * [math]::Sin(73 * [math]::PI / 180)
+  if ([math]::Abs(($road.FrameStack - $tallResult.FrameStack) - $expectedDrop) -gt 0.01) { throw 'A taller headset stack did not lower the frame stack by its vertical share.' }
   # Measurements that cannot be right are refused rather than sized.
   $bad = New-Sizing 'Road' 'Endurance'; $bad.Inseam = 400
   $r = $null; $err = $null
