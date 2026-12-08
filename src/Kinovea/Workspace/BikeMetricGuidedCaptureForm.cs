@@ -89,6 +89,9 @@ namespace CassetteMotionPro.Workspace
         private NumericUpDown tapeSaddleTipToGrip;
         private ComboBox calibrationMethod;
         private NumericUpDown knownWheelbase;
+        private NumericUpDown cameraDistance;
+        private NumericUpDown handOffset;
+        private const double DefaultHandOffsetMillimeters = 200.0;
         private NumericUpDown knownTireDiameter;
         private NumericUpDown verifiedSaddleHeight;
         private Button calibrateVerticalScale;
@@ -489,14 +492,13 @@ namespace CassetteMotionPro.Workspace
 
             TableLayoutPanel calibrationOptions = new TableLayoutPanel();
             calibrationOptions.Dock = DockStyle.Top;
-            calibrationOptions.Height = 116;
+            calibrationOptions.Height = 190;
             calibrationOptions.ColumnCount = 2;
-            calibrationOptions.RowCount = 3;
+            calibrationOptions.RowCount = 5;
             calibrationOptions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 150F));
             calibrationOptions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            calibrationOptions.RowStyles.Add(new RowStyle(SizeType.Percent, 34F));
-            calibrationOptions.RowStyles.Add(new RowStyle(SizeType.Percent, 33F));
-            calibrationOptions.RowStyles.Add(new RowStyle(SizeType.Percent, 33F));
+            for (int row = 0; row < 5; row++)
+                calibrationOptions.RowStyles.Add(new RowStyle(SizeType.Percent, 20F));
             calibrationOptions.BackColor = Color.FromArgb(238, 247, 219);
             calibrationOptions.Padding = new Padding(4);
             Label calibrationMethodLabel = new Label();
@@ -532,6 +534,38 @@ namespace CassetteMotionPro.Workspace
             calibrationOptions.Controls.Add(knownWheelbase, 1, 1);
             calibrationOptions.Controls.Add(tireDiameterLabel, 0, 2);
             calibrationOptions.Controls.Add(knownTireDiameter, 1, 2);
+
+            // Near-camera correction for the hood / bar points (kept in the studio settings: the camera stays put).
+            StudioSettings studio = StudioSettingsRepository.Current;
+            Label cameraDistanceLabel = new Label();
+            cameraDistanceLabel.Text = "Camera to bike centre (mm):";
+            cameraDistanceLabel.Dock = DockStyle.Fill;
+            cameraDistanceLabel.TextAlign = ContentAlignment.MiddleLeft;
+            cameraDistance = CreateCalibrationNumber(0, 10000, (decimal)Math.Max(0, Math.Min(10000, studio.CaptureCameraDistanceMillimeters)));
+            cameraDistance.DecimalPlaces = 0;
+            cameraDistance.Increment = 10;
+            Label handOffsetLabel = new Label();
+            handOffsetLabel.Text = "Hoods from bike centre (mm):";
+            handOffsetLabel.Dock = DockStyle.Fill;
+            handOffsetLabel.TextAlign = ContentAlignment.MiddleLeft;
+            double savedOffset = studio.CaptureHandOffsetMillimeters > 0 ? studio.CaptureHandOffsetMillimeters : DefaultHandOffsetMillimeters;
+            handOffset = CreateCalibrationNumber(0, 500, (decimal)Math.Min(500, savedOffset));
+            handOffset.DecimalPlaces = 0;
+            handOffset.Increment = 5;
+            ToolTip nearCameraTip = new ToolTip();
+            nearCameraTip.AutoPopDelay = 20000;
+            string cameraHelp = "Distance from the camera lens to the bike's centre line (the frame), measured along the floor. 5 ft = 1524 mm. 0 turns the near-camera correction off. The hoods sit nearer the camera than the frame, so they look bigger and further from the BB; with this distance Handlebar X / Y, reach and drop are corrected. The camera should face the bike square on.";
+            string offsetHelp = "How far the hood contact points (and the bar) sit from the bike's centre line, towards the camera: half the bar width at the hoods. 200 mm for a 400 mm bar, about 360 mm for a 780 mm flat bar.";
+            nearCameraTip.SetToolTip(cameraDistance, cameraHelp);
+            nearCameraTip.SetToolTip(cameraDistanceLabel, cameraHelp);
+            nearCameraTip.SetToolTip(handOffset, offsetHelp);
+            nearCameraTip.SetToolTip(handOffsetLabel, offsetHelp);
+            cameraDistance.ValueChanged += NearCameraSettingChanged;
+            handOffset.ValueChanged += NearCameraSettingChanged;
+            calibrationOptions.Controls.Add(cameraDistanceLabel, 0, 3);
+            calibrationOptions.Controls.Add(cameraDistance, 1, 3);
+            calibrationOptions.Controls.Add(handOffsetLabel, 0, 4);
+            calibrationOptions.Controls.Add(handOffset, 1, 4);
 
             Button cameraSetup = CreateButton("1. Camera Setup", false);
             calibrateButton = CreateButton("2. Quick Bike Calibration", false);
@@ -1511,6 +1545,49 @@ namespace CassetteMotionPro.Workspace
             }
         }
 
+        private void NearCameraSettingChanged(object sender, EventArgs e)
+        {
+            try
+            {
+                StudioSettings studio = StudioSettingsRepository.Current;
+                studio.CaptureCameraDistanceMillimeters = Decimal.ToDouble(cameraDistance.Value);
+                studio.CaptureHandOffsetMillimeters = Decimal.ToDouble(handOffset.Value);
+                StudioSettingsRepository.Save(studio);
+            }
+            catch (Exception)
+            {
+                // Saving the studio default is a convenience; the values on screen still apply to this capture.
+            }
+            if (landmarkPoints.Count >= ActiveLandmarkNames.Length && calculatedValues != null && calculatedValues.Count > 0)
+            {
+                CalculateMetrics();
+                picture.Invalidate();
+            }
+        }
+
+        // The hood and bar sit nearer the camera than the bike's centre line (the plane of the BB, saddle and axles that
+        // the calibration measures), so they look bigger by camera distance / (camera distance - offset), about the point
+        // the camera looks at (the picture centre, for a camera facing the bike square on). Bring them back to the plane.
+        private double NearCameraFactor()
+        {
+            if (cameraDistance == null || handOffset == null || loadedImage == null)
+                return 1.0;
+            double distance = Decimal.ToDouble(cameraDistance.Value);
+            double offset = Decimal.ToDouble(handOffset.Value);
+            if (distance <= 0 || offset <= 0 || offset >= distance * 0.5)
+                return 1.0;
+            return (distance - offset) / distance;
+        }
+
+        private PointF CorrectNearCamera(PointF point)
+        {
+            double factor = NearCameraFactor();
+            if (factor >= 1.0)
+                return point;
+            float cx = loadedImage.Width / 2F, cy = loadedImage.Height / 2F;
+            return new PointF((float)(cx + (point.X - cx) * factor), (float)(cy + (point.Y - cy) * factor));
+        }
+
         private void Recalculate_Click(object sender, EventArgs e)
         {
             if (landmarkPoints.Count < ActiveLandmarkNames.Length)
@@ -1838,7 +1915,7 @@ namespace CassetteMotionPro.Workspace
             PointF bottomBracket = landmarkPoints[0];
             PointF saddleTop = landmarkPoints[1];
             PointF saddleTip = landmarkPoints[2];
-            PointF grip = landmarkPoints[3];
+            PointF grip = CorrectNearCamera(landmarkPoints[3]);
 
             PointF correctedBottomBracket = GetMeasurementPoint(bottomBracket);
             PointF correctedSaddleTop = GetMeasurementPoint(saddleTop);
@@ -1850,7 +1927,7 @@ namespace CassetteMotionPro.Workspace
 
             if (advancedLandmarks.Checked && landmarkPoints.Count >= 6)
             {
-                handlebarReference = landmarkPoints[5];
+                handlebarReference = CorrectNearCamera(landmarkPoints[5]);
                 correctedHandlebarReference = GetMeasurementPoint(handlebarReference);
 
                 if (landmarkPoints.Count >= advancedLandmarkNames.Length && handlebarReferenceMode.SelectedIndex > 0)
@@ -1941,6 +2018,12 @@ namespace CassetteMotionPro.Workspace
                           ? " · perspective model gave X " + FormatMillimeters(perspectiveHandlebarX) + ", Y " + FormatMillimeters(perspectiveHandlebarY)
                           : string.Empty)
                     : "BB reference + calibrated image position";
+            double nearCamera = NearCameraFactor();
+            if (nearCamera < 1.0)
+                calculatedValues["HandlebarCoordinateSource"] += " · hoods and bar corrected for sitting " + handOffset.Value.ToString("0", CultureInfo.InvariantCulture) +
+                    " mm nearer the camera (camera " + cameraDistance.Value.ToString("0", CultureInfo.InvariantCulture) + " mm away, ×" + nearCamera.ToString("0.000", CultureInfo.InvariantCulture) + ")";
+            else
+                calculatedValues["HandlebarCoordinateSource"] += " · no near-camera correction (set the camera distance to correct the hoods)";
 
             if (advancedLandmarks.Checked && landmarkPoints.Count >= advancedLandmarkNames.Length)
             {

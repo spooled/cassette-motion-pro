@@ -6,7 +6,7 @@
 !include "MUI2.nsh"
 
 !ifndef VERSION
-!define VERSION "1.41.1"
+!define VERSION "1.41.2"
 !endif
 !define BUILDDIR "..\Kinovea\Bin\x64\Release"
     

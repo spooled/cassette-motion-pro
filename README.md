@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.41.1 Handlebar and saddle points measured like saddle height
+## Current milestone: 1.41.2 Near-camera correction for the hoods
 
-1.41.1 measures Handlebar X / Y, handlebar reach and drop, saddle setback and saddle tip to grip the same way as saddle height whenever the wheelbase calibration is available: one scale from the known wheelbase for both directions after levelling, with the tape-calibrated vertical correction. Before, they went through the 8-point wheel perspective model, which is fitted at wheel height and compresses heights at the bars: a fit checked against Retül read Handlebar Y 635 mm where the hood was about 738 mm above the BB. The guided capture summary shows the perspective model's Handlebar X / Y next to the new values for comparison. The review range for Handlebar Y is now 400–950 mm; it was −180 to 180 mm, a leftover from an older definition, so every normal hood height was flagged. 1.41.0 put Bike Sizing in millimetres and added the headset and known saddle height fields.
+1.41.2 corrects the hood and handlebar points for sitting nearer the camera than the bike's centre line. The calibration (wheelbase, axles, BB, saddle) measures the plane of the frame; the hoods sit about half a bar width (about 200 mm) nearer the camera, so they look bigger and further from the BB: at 1.5 m (5 ft) about 15% further, at 3 m about 7%. Guided capture has two new settings, "Camera to bike centre (mm)" and "Hoods from bike centre (mm)" (default 200, half a 400 mm bar); with a camera distance set, the hood and bar points are brought back to the frame's plane before Handlebar X / Y, reach and drop are measured. Both values are kept in the studio settings, and the measurement summary says which correction was used. 0 turns it off. 1.41.1 measured the handlebar and saddle points with the wheelbase scale, like saddle height.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.

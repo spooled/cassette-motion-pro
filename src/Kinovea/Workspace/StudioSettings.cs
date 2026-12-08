@@ -12,6 +12,11 @@ namespace CassetteMotionPro.Workspace
         public string ReportRole { get; set; }
         public string CustomLogoPath { get; set; }
 
+        // Guided capture: camera lens to the bike's centre line (mm, 0 = no near-camera correction), and how far the hood /
+        // grip contact points sit from the bike's centre line towards the camera (mm, 0 = use 200, half a 400 mm bar).
+        public double CaptureCameraDistanceMillimeters { get; set; }
+        public double CaptureHandOffsetMillimeters { get; set; }
+
         public static StudioSettings CreateDefault()
         {
             return new StudioSettings
