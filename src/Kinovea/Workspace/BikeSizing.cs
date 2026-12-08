@@ -38,7 +38,7 @@ namespace CassetteMotionPro.Workspace
         public double HeadTubeAngle = double.NaN;  // degrees
         public double BarReach = double.NaN;       // mm, stem clamp to the front of the bar (drop bars); Triathlon / TT: pad centre ahead of the stem clamp (negative = behind)
         public double PadRise = double.NaN;        // Triathlon / TT: top of the elbow pad above the stem clamp centre, mm
-        public double SaddleHeight = double.NaN;   // optional, mm, BB centre to saddle top along the seat tube (a known saddle height); NaN = saddle factor × inseam
+        public double SaddleHeight = double.NaN;   // optional, mm, BB centre to saddle top along the seat tube (a known saddle height); NaN = saddle factor × inseam. Shown and used for the saddle-to-hands drop only: the hands and frame always use the inseam formula
         public double HeadsetStack = double.NaN;   // mm along the steerer from the top of the head tube to the stem clamp centre, not counting spacers (headset cover + half the stem clamp)
     }
 
@@ -190,11 +190,14 @@ namespace CassetteMotionPro.Workspace
             r.SaddleHeight = r.SaddleHeightEntered ? input.SaddleHeight : r.FormulaSaddleHeight;
             if (r.SaddleHeightEntered && (r.SaddleHeight < 0.80 * input.Inseam || r.SaddleHeight > 1.05 * input.Inseam))
                 r.Warnings.Add("The saddle height entered is unusual for this inseam (usually 85–100% of it). Check both measurements.");
+            // The rider's figure (hip, torso, arms, hands, frame) always hangs from the inseam formula's saddle point: the
+            // body proportions were set against it, and a Retül check (190 cm rider) matched the hands within 1-15 mm that way.
+            // An entered saddle height only changes the saddle itself (shown, and used for the saddle-to-hands drop);
+            // putting the hip on it moved the hands 70 mm too high for that rider.
             double seat = Radians(p.SeatAngle);
-            double saddleX = -r.SaddleHeight * Math.Cos(seat);
             double saddleY = r.SaddleHeight * Math.Sin(seat);
-            double hipX = saddleX + 15;
-            double hipY = saddleY + 0.05 * input.Height;
+            double hipX = -r.FormulaSaddleHeight * Math.Cos(seat) + 15;
+            double hipY = r.FormulaSaddleHeight * Math.Sin(seat) + 0.05 * input.Height;
 
             // Hip joint to shoulder: the hip joint sits about 5% of height above the crotch, the shoulder at sternal-notch height.
             r.TorsoLength = input.SternalNotch - input.Inseam - 0.05 * input.Height;

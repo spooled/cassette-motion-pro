@@ -98,7 +98,7 @@ namespace CassetteMotionPro.Workspace
             Section(inputs, "Bike and riding");
             Choice(inputs, "Bike type", bikeType, new object[] { "Road", "Gravel", "Mountain", "Triathlon / TT" }, "Triathlon / TT sizes the elbow pads (pad stack and reach) instead of the hands.");
             Choice(inputs, "Riding style", style, new object[] { "Performance", "Endurance", "Comfort" }, "Performance: lower and longer. Comfort: more upright.");
-            Field(inputs, "Known saddle height (mm)", saddle, "Optional. BB centre to the top of the saddle along the seat tube, if you already know it (current bike or an earlier fit). Leave empty to work it out from the inseam (0.883 × inseam on a road bike). The inseam still sets the torso length.");
+            Field(inputs, "Known saddle height (mm)", saddle, "Optional. BB centre to the top of the saddle along the seat tube, if you already know it (current bike or an earlier fit). Leave empty to work it out from the inseam (0.883 × inseam on a road bike). It is shown as the saddle height and used for the saddle-to-hands drop; the hand position and frame size still come from the inseam.");
 
             Section(inputs, "Position targets (defaults follow the choices above)");
             Field(inputs, "Back angle (°)", backAngle, "Hip to shoulder line above horizontal, on the hoods (grips for mountain).");

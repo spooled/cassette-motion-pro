@@ -1937,7 +1937,8 @@ namespace CassetteMotionPro.Workspace
                     double forwardDirection = correctedFrontAxleForDirection.X >= correctedRearAxleForDirection.X ? 1.0 : -1.0;
                     double radiusPixels = GetHorizontalUnitsForMillimeters(Decimal.ToDouble(handlebarDiameter.Value) / 2.0);
                     double edgeDirection = handlebarReferenceMode.SelectedIndex == 1 ? forwardDirection : -forwardDirection;
-                    handlebarEdgeMillimeters = edgeDirection * Decimal.ToDouble(handlebarDiameter.Value) / 2.0;
+                    // In bike terms: + = forward (front edge), - = back edge.
+                    handlebarEdgeMillimeters = (handlebarReferenceMode.SelectedIndex == 1 ? 1.0 : -1.0) * Decimal.ToDouble(handlebarDiameter.Value) / 2.0;
                     correctedHandlebarReference = new PointF(
                         (float)(correctedHandlebarReference.X + edgeDirection * radiusPixels),
                         correctedHandlebarReference.Y);
@@ -3161,7 +3162,10 @@ namespace CassetteMotionPro.Workspace
             // wheelbase supplies one stable scale for both axes. This avoids
             // treating "700c" as a measurable 700 mm outside tire diameter.
             double wheelbaseScale = Decimal.ToDouble(knownWheelbase.Value) / axleSeparation;
-            dx = (leveledFirst.X - leveledSecond.X) * wheelbaseScale;
+            // Forward is towards the front axle, whichever way the bike faces in the picture (the perspective model and the
+            // handlebar edge option already work this way); a bike facing left gave negative Handlebar X and reach.
+            double forward = frontAxle.X >= rearAxle.X ? 1.0 : -1.0;
+            dx = (leveledFirst.X - leveledSecond.X) * wheelbaseScale * forward;
             dy = (leveledFirst.Y - leveledSecond.Y) * wheelbaseScale;
             return !double.IsNaN(dx) && !double.IsInfinity(dx) && !double.IsNaN(dy) && !double.IsInfinity(dy);
         }
