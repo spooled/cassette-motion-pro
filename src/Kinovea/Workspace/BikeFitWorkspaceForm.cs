@@ -7239,7 +7239,7 @@ namespace CassetteMotionPro.Workspace
             AddMeasurementReviewCard("Saddle setback", "SaddleSetback", "mm", true, -120, 60, 50, "Bike Metrics");
             AddMeasurementReviewCard("Saddle to grip", "SaddleTipToGripReach", "mm", true, 350, 750, 80, "Bike Metrics");
             AddMeasurementReviewCard("Handlebar X", "HandlebarX", "mm", true, 300, 700, 80, "Bike Metrics");
-            AddMeasurementReviewCard("Handlebar Y", "HandlebarY", "mm", true, -180, 180, 80, "Bike Metrics");
+            AddMeasurementReviewCard("Handlebar Y", "HandlebarY", "mm", true, 400, 950, 80, "Bike Metrics");
             AddMeasurementReviewCard("Handlebar reach", "HandlebarReach", "mm", false, -500, 800, 100, "Bike Metrics");
             AddMeasurementReviewCard("Handlebar drop", "HandlebarDrop", "mm", false, -300, 300, 100, "Bike Metrics");
             AddMeasurementReviewCard("Crank length", "CrankLength", "mm", false, 140, 200, 25, "Bike Metrics");
@@ -8713,7 +8713,7 @@ namespace CassetteMotionPro.Workspace
             ReviewMetricRangeBothSides(warnings, "Saddle setback", "SaddleSetback", -120, 60, "mm", "Behind BB should be negative; check the sign and saddle-tip point.");
             ReviewMetricRangeBothSides(warnings, "Saddle tip to grip reach", "SaddleTipToGripReach", 350, 750, "mm", "Confirm saddle tip and actual grip/hood contact point.");
             ReviewMetricRangeBothSides(warnings, "Handlebar X", "HandlebarX", 300, 700, "mm", "Confirm horizontal distance from BB to the grip/hood point.");
-            ReviewMetricRangeBothSides(warnings, "Handlebar Y", "HandlebarY", -180, 180, "mm", "Confirm image level and vertical direction.");
+            ReviewMetricRangeBothSides(warnings, "Handlebar Y", "HandlebarY", 400, 950, "mm", "Confirm image level and vertical direction.");
 
             ReviewMetricRangeBothSides(warnings, "Knee angle", "KneeAngle", 90, 175, "degrees", "Confirm hip, knee, and ankle landmarks and use the intended crank position.");
             ReviewMetricRangeBothSides(warnings, "Hip angle", "HipAngle", 25, 150, "degrees", "Confirm shoulder, hip, and knee landmarks.");

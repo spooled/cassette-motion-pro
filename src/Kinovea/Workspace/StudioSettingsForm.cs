@@ -160,7 +160,10 @@ namespace CassetteMotionPro.Workspace
                 Email = txtEmail.Text.Trim(),
                 Website = txtWebsite.Text.Trim(),
                 ReportRole = txtReportRole.Text.Trim(),
-                CustomLogoPath = logoPath
+                CustomLogoPath = logoPath,
+                // Set in guided capture, not in this window: keep them.
+                CaptureCameraDistanceMillimeters = StudioSettingsRepository.Current.CaptureCameraDistanceMillimeters,
+                CaptureHandOffsetMillimeters = StudioSettingsRepository.Current.CaptureHandOffsetMillimeters
             });
             DialogResult = DialogResult.OK;
             Close();
