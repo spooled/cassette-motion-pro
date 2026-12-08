@@ -38,7 +38,7 @@ namespace CassetteMotionPro.Workspace
         public double HeadTubeAngle = double.NaN;  // degrees
         public double BarReach = double.NaN;       // mm, stem clamp to the front of the bar (drop bars); Triathlon / TT: pad centre ahead of the stem clamp (negative = behind)
         public double PadRise = double.NaN;        // Triathlon / TT: top of the elbow pad above the stem clamp centre, mm
-        public double SaddleHeight = double.NaN;   // optional, mm, BB centre to saddle top along the seat tube (a known saddle height); NaN = saddle factor × inseam
+        public double SaddleHeight = double.NaN;   // optional, mm, BB centre to saddle top along the seat tube (a known saddle height); NaN = saddle factor × inseam. Shown and used for the saddle-to-hands drop only: the hands and frame always use the inseam formula
         public double HeadsetStack = double.NaN;   // mm along the steerer from the top of the head tube to the stem clamp centre, not counting spacers (headset cover + half the stem clamp)
     }
 
@@ -164,7 +164,7 @@ namespace CassetteMotionPro.Workspace
             result = null;
             error = null;
             if (input == null) { error = "No measurements."; return false; }
-            if (!(input.Height >= 1200 && input.Height <= 2200)) { error = "Height should be between 1200 and 2200 mm (enter millimetres: 1750 for a 175 cm rider)."; return false; }
+            if (!(input.Height >= 1200 && input.Height <= 2200)) { error = "Height should be between 120 and 220 cm."; return false; }
             if (!(input.Inseam >= 0.38 * input.Height && input.Inseam <= 0.56 * input.Height)) { error = "Inseam looks wrong for this height (usually 44–50% of height). Measure floor to crotch with a book pressed up firmly."; return false; }
             if (!(input.SternalNotch >= 0.74 * input.Height && input.SternalNotch <= 0.88 * input.Height)) { error = "Floor to sternal notch looks wrong for this height (usually about 82% of height)."; return false; }
             if (!(input.ArmLength >= 0.30 * input.Height && input.ArmLength <= 0.45 * input.Height)) { error = "Arm length looks wrong for this height (shoulder bony point to centre of a closed fist is usually about 37% of height)."; return false; }
@@ -190,11 +190,14 @@ namespace CassetteMotionPro.Workspace
             r.SaddleHeight = r.SaddleHeightEntered ? input.SaddleHeight : r.FormulaSaddleHeight;
             if (r.SaddleHeightEntered && (r.SaddleHeight < 0.80 * input.Inseam || r.SaddleHeight > 1.05 * input.Inseam))
                 r.Warnings.Add("The saddle height entered is unusual for this inseam (usually 85–100% of it). Check both measurements.");
+            // The rider's figure (hip, torso, arms, hands, frame) always hangs from the inseam formula's saddle point: the
+            // body proportions were set against it, and a Retül check (190 cm rider) matched the hands within 1-15 mm that way.
+            // An entered saddle height only changes the saddle itself (shown, and used for the saddle-to-hands drop);
+            // putting the hip on it moved the hands 70 mm too high for that rider.
             double seat = Radians(p.SeatAngle);
-            double saddleX = -r.SaddleHeight * Math.Cos(seat);
             double saddleY = r.SaddleHeight * Math.Sin(seat);
-            double hipX = saddleX + 15;
-            double hipY = saddleY + 0.05 * input.Height;
+            double hipX = -r.FormulaSaddleHeight * Math.Cos(seat) + 15;
+            double hipY = r.FormulaSaddleHeight * Math.Sin(seat) + 0.05 * input.Height;
 
             // Hip joint to shoulder: the hip joint sits about 5% of height above the crotch, the shoulder at sternal-notch height.
             r.TorsoLength = input.SternalNotch - input.Inseam - 0.05 * input.Height;

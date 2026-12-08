@@ -296,12 +296,13 @@ try {
   $tallResult = Get-Sizing $tall
   $expectedDrop = 20 * [math]::Sin(73 * [math]::PI / 180)
   if ([math]::Abs(($road.FrameStack - $tallResult.FrameStack) - $expectedDrop) -gt 0.01) { throw 'A taller headset stack did not lower the frame stack by its vertical share.' }
-  # A known saddle height replaces the inseam formula for the saddle and hip; the hands move with the saddle along the seat tube.
+  # A known saddle height is shown and changes the saddle-to-hands drop, but the hands and frame stay on the inseam formula.
   $known = New-Sizing 'Road' 'Endurance'; $known.SaddleHeight = 760
   $knownResult = Get-Sizing $known
   if (-not $knownResult.SaddleHeightEntered -or $knownResult.SaddleHeight -ne 760 -or [math]::Abs($knownResult.FormulaSaddleHeight - 724.06) -gt 0.01) { throw 'A known saddle height was not used.' }
+  if ($knownResult.HandlebarX -ne $road.HandlebarX -or $knownResult.HandlebarY -ne $road.HandlebarY -or $knownResult.FrameStack -ne $road.FrameStack) { throw 'An entered saddle height moved the hands or the frame.' }
   $rise = (760 - 724.06) * [math]::Sin(73.5 * [math]::PI / 180)
-  if ([math]::Abs(($knownResult.HandlebarY - $road.HandlebarY) - $rise) -gt 0.01) { throw 'The hands did not move with the entered saddle height.' }
+  if ([math]::Abs(($knownResult.SaddleToHandDrop - $road.SaddleToHandDrop) - $rise) -gt 0.01) { throw 'The saddle-to-hands drop did not use the entered saddle height.' }
   if ($road.SaddleHeightEntered) { throw 'The formula saddle height was reported as entered.' }
   # Measurements that cannot be right are refused rather than sized.
   $bad = New-Sizing 'Road' 'Endurance'; $bad.Inseam = 400
