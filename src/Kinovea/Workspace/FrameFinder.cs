@@ -197,7 +197,7 @@ namespace CassetteMotionPro.Workspace
                 if (Math.Abs(det) < 1e-9) continue;
                 double along = (vx * dirY - vy * dirX) / det;
                 double length = (upX * vy - upY * vx) / det;
-                double exactSpacers = along - BikeSizing.SpacerToStemCentre;
+                double exactSpacers = along - estimate.HeadsetStack;
                 if (length < stemMin - 5 || length > stemMax + 5 || exactSpacers < -3 || exactSpacers > spacersMax + 3) continue;
 
                 FrameMatch m = new FrameMatch();
@@ -207,8 +207,8 @@ namespace CassetteMotionPro.Workspace
                 m.Stem = Clamp(Math.Round(length / stemStep) * stemStep, stemMin, stemMax);
                 // With that stem, the spacer height that gets the hands closest to the estimate, in 5 mm steps.
                 double bestAlong = (vx - m.Stem * dirX) * upX + (vy - m.Stem * dirY) * upY;
-                m.Spacers = Clamp(Math.Round((bestAlong - BikeSizing.SpacerToStemCentre) / 5.0) * 5.0, 0, spacersMax);
-                double a = m.Spacers + BikeSizing.SpacerToStemCentre;
+                m.Spacers = Clamp(Math.Round((bestAlong - estimate.HeadsetStack) / 5.0) * 5.0, 0, spacersMax);
+                double a = m.Spacers + estimate.HeadsetStack;
                 m.HandMissX = a * upX + m.Stem * dirX - vx;
                 m.HandMissY = a * upY + m.Stem * dirY - vy;
                 m.SetbackChange = estimate.SaddleHeight * (Math.Cos(Radians(estimate.SeatAngle)) - Math.Cos(Radians(f.SeatTubeAngle)));

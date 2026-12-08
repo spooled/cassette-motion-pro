@@ -25,10 +25,10 @@ namespace CassetteMotionPro.Workspace
         private readonly FitSessionRecord session;
         private readonly string measuredX, measuredY, measuredLabel;
 
-        private readonly TextBox height = new TextBox(), inseam = new TextBox(), sternum = new TextBox(), arm = new TextBox(), shoulders = new TextBox();
+        private readonly TextBox height = new TextBox(), inseam = new TextBox(), sternum = new TextBox(), arm = new TextBox(), shoulders = new TextBox(), saddle = new TextBox();
         private readonly ComboBox flexibility = new ComboBox(), bikeType = new ComboBox(), style = new ComboBox();
         private readonly TextBox backAngle = new TextBox(), shoulderAngle = new TextBox();
-        private readonly TextBox stemLength = new TextBox(), stemAngle = new TextBox(), spacers = new TextBox(), headTube = new TextBox(), barReach = new TextBox(), padRise = new TextBox();
+        private readonly TextBox stemLength = new TextBox(), stemAngle = new TextBox(), spacers = new TextBox(), headTube = new TextBox(), barReach = new TextBox(), padRise = new TextBox(), headset = new TextBox();
         private Label barReachLabel;
         private readonly TextBox results = new TextBox();
         private readonly CheckBox showInReport = new CheckBox();
@@ -73,7 +73,7 @@ namespace CassetteMotionPro.Workspace
             Controls.Add(layout);
 
             Label heading = new Label();
-            heading.Text = "Enter the rider's measurements (barefoot, in cm). The estimate gives a starting position and frame size; confirm it on the bike.";
+            heading.Text = "Enter the rider's measurements (barefoot, in mm). The estimate gives a starting position and frame size; confirm it on the bike.";
             heading.Dock = DockStyle.Fill;
             heading.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             layout.Controls.Add(heading, 0, 0);
@@ -88,16 +88,17 @@ namespace CassetteMotionPro.Workspace
             layout.Controls.Add(inputs, 0, 1);
 
             Section(inputs, "Rider");
-            Field(inputs, "Height (cm)", height, "Standing tall, barefoot, back against a wall.");
-            Field(inputs, "Inseam (cm)", inseam, "Floor to crotch: feet 15–20 cm apart, a book pressed up firmly, measure to the top of the book.");
-            Field(inputs, "Floor to sternal notch (cm)", sternum, "Floor to the dip at the top of the breastbone, between the collarbones.");
-            Field(inputs, "Arm length (cm)", arm, "Shoulder bony point (acromion) to the centre of a closed fist, arm straight out to the side.");
-            Field(inputs, "Shoulder width (cm)", shoulders, "Optional. Acromion to acromion (bony points on top of the shoulders). Used for drop-bar width.");
+            Field(inputs, "Height (mm)", height, "Standing tall, barefoot, back against a wall. Millimetres: 1750 for 175 cm.");
+            Field(inputs, "Inseam (mm)", inseam, "Floor to crotch: feet 150–200 mm apart, a book pressed up firmly, measure to the top of the book.");
+            Field(inputs, "Floor to sternal notch (mm)", sternum, "Floor to the dip at the top of the breastbone, between the collarbones.");
+            Field(inputs, "Arm length (mm)", arm, "Shoulder bony point (acromion) to the centre of a closed fist, arm straight out to the side.");
+            Field(inputs, "Shoulder width (mm)", shoulders, "Optional. Acromion to acromion (bony points on top of the shoulders). Used for drop-bar width.");
             Choice(inputs, "Flexibility", flexibility, new object[] { "Limited", "Average", "Good" }, "Limited: can't reach past the knees with straight legs. Good: palms to the floor.");
 
             Section(inputs, "Bike and riding");
             Choice(inputs, "Bike type", bikeType, new object[] { "Road", "Gravel", "Mountain", "Triathlon / TT" }, "Triathlon / TT sizes the elbow pads (pad stack and reach) instead of the hands.");
             Choice(inputs, "Riding style", style, new object[] { "Performance", "Endurance", "Comfort" }, "Performance: lower and longer. Comfort: more upright.");
+            Field(inputs, "Known saddle height (mm)", saddle, "Optional. BB centre to the top of the saddle along the seat tube, if you already know it (current bike or an earlier fit). Leave empty to work it out from the inseam (0.883 × inseam on a road bike). The inseam still sets the torso length.");
 
             Section(inputs, "Position targets (defaults follow the choices above)");
             Field(inputs, "Back angle (°)", backAngle, "Hip to shoulder line above horizontal, on the hoods (grips for mountain).");
@@ -107,6 +108,7 @@ namespace CassetteMotionPro.Workspace
             Field(inputs, "Stem length (mm)", stemLength, null);
             Field(inputs, "Stem angle (°)", stemAngle, "Negative points down, e.g. −6.");
             Field(inputs, "Spacers under stem (mm)", spacers, null);
+            Field(inputs, "Headset + stem clamp (mm)", headset, "Top of the head tube to the middle of the stem clamp along the steerer, not counting spacers: the headset cover plus half the stem clamp. About 55 mm on modern integrated headsets; lower on a flat top cap.");
             Field(inputs, "Head tube angle (°)", headTube, null);
             barReachLabel = Field(inputs, "Bar reach (mm)", barReach, "Drop bars: stem clamp to the front of the bar. Triathlon / TT: pad centre ahead of the stem clamp centre (negative = behind).");
             Field(inputs, "Pad height above stem clamp (mm)", padRise, "Triathlon / TT: top of the elbow pad above the stem clamp centre (pad thickness plus risers).");
@@ -155,12 +157,12 @@ namespace CassetteMotionPro.Workspace
             bikeType.SelectedIndexChanged += delegate { edited.Remove(barReach); edited.Remove(padRise); ApplyDefaults(); Recalculate(); };
             style.SelectedIndexChanged += delegate { ApplyDefaults(); Recalculate(); };
             flexibility.SelectedIndexChanged += delegate { ApplyDefaults(); Recalculate(); };
-            foreach (TextBox box in new TextBox[] { backAngle, shoulderAngle, stemLength, stemAngle, spacers, headTube, barReach, padRise })
+            foreach (TextBox box in new TextBox[] { backAngle, shoulderAngle, stemLength, stemAngle, spacers, headTube, barReach, padRise, headset })
             {
                 TextBox current = box;
                 current.TextChanged += delegate { if (!filling) edited.Add(current); Recalculate(); };
             }
-            foreach (TextBox box in new TextBox[] { height, inseam, sternum, arm, shoulders })
+            foreach (TextBox box in new TextBox[] { height, inseam, sternum, arm, shoulders, saddle })
                 box.TextChanged += delegate { Recalculate(); };
             Recalculate();
         }
@@ -215,11 +217,13 @@ namespace CassetteMotionPro.Workspace
         private void LoadFrom(FitSessionRecord s)
         {
             filling = true;
-            height.Text = s.RiderHeight ?? string.Empty;
-            inseam.Text = s.RiderInseam ?? string.Empty;
-            sternum.Text = s.RiderSternalNotchHeight ?? string.Empty;
-            arm.Text = s.RiderArmLength ?? string.Empty;
-            shoulders.Text = s.RiderShoulderWidth ?? string.Empty;
+            // Sessions before 1.41.0 saved these in centimetres; every rider measurement under 300 is one of those.
+            height.Text = Millimetres(s.RiderHeight);
+            inseam.Text = Millimetres(s.RiderInseam);
+            sternum.Text = Millimetres(s.RiderSternalNotchHeight);
+            arm.Text = Millimetres(s.RiderArmLength);
+            shoulders.Text = Millimetres(s.RiderShoulderWidth);
+            saddle.Text = s.SizingSaddleHeight ?? string.Empty;
             Choose(flexibility, s.RiderFlexibility, "Average");
             string type = s.SizingBikeType;
             if (string.IsNullOrWhiteSpace(type)) type = string.IsNullOrWhiteSpace(s.FitProtocolBikeType) ? s.FitTemplateBikeType : s.FitProtocolBikeType;
@@ -235,6 +239,7 @@ namespace CassetteMotionPro.Workspace
             Restore(headTube, s.SizingHeadTubeAngle);
             Restore(barReach, s.SizingBarReach);
             Restore(padRise, s.SizingPadRise);
+            Restore(headset, s.SizingHeadsetStack);
             showInReport.Checked = !s.HideSizingInReport;
             filling = false;
         }
@@ -266,6 +271,7 @@ namespace CassetteMotionPro.Workspace
             Default(headTube, BikeSizing.DefaultHeadTubeAngle(type));
             Default(barReach, BikeSizing.DefaultBarReach(type));
             Default(padRise, BikeSizing.DefaultPadRise(type));
+            Default(headset, BikeSizing.DefaultHeadsetStack);
             bool tri = BikeSizing.IsTriathlon(type);
             bool barOffset = type != "Mountain";
             barReach.Enabled = barOffset;
@@ -313,8 +319,8 @@ namespace CassetteMotionPro.Workspace
                 results.Text = text.ToString();
                 return;
             }
-            input.Height = h * 10; input.Inseam = i * 10; input.SternalNotch = s * 10; input.ArmLength = a * 10;
-            input.ShoulderWidth = Number(shoulders, out w) ? w * 10 : 0;
+            input.Height = h; input.Inseam = i; input.SternalNotch = s; input.ArmLength = a;
+            input.ShoulderWidth = Number(shoulders, out w) ? w : 0;
             input.BikeType = Selected(bikeType);
             input.Style = Selected(style);
             input.Flexibility = Selected(flexibility);
@@ -326,6 +332,8 @@ namespace CassetteMotionPro.Workspace
             input.HeadTubeAngle = Optional(headTube);
             input.BarReach = Optional(barReach);
             input.PadRise = Optional(padRise);
+            input.HeadsetStack = Optional(headset);
+            input.SaddleHeight = Optional(saddle);
 
             BikeSizingResult r;
             string error;
@@ -342,7 +350,10 @@ namespace CassetteMotionPro.Workspace
             string yName = r.AeroPads ? "Pad stack (Y)      " : "Handlebar Y        ";
             text.AppendLine("BIKE SIZING ESTIMATE — " + input.BikeType + ", " + input.Style.ToLowerInvariant() + ", " + input.Flexibility.ToLowerInvariant() + " flexibility");
             text.AppendLine();
-            text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   BB centre to saddle top along the seat tube");
+            if (r.SaddleHeightEntered)
+                text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   entered (the inseam formula would give " + Math.Round(r.FormulaSaddleHeight).ToString("0") + " mm)");
+            else
+                text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   BB centre to saddle top along the seat tube (from the inseam)");
             text.AppendLine();
             text.AppendLine((r.AeroPads ? "PADS — " : "HANDS — ") + hands + ", measured from the BB centre");
             text.AppendLine(xName + Mm(r.HandlebarX) + "   range " + Range(r.HandlebarXMin, r.HandlebarXMax));
@@ -355,7 +366,7 @@ namespace CassetteMotionPro.Workspace
             text.AppendLine("FRAME TO LOOK FOR");
             text.AppendLine("Stack              " + Mm(r.FrameStack) + "   range " + Range(r.FrameStackMin, r.FrameStackMax));
             text.AppendLine("Reach              " + Mm(r.FrameReach) + "   range " + Range(r.FrameReachMin, r.FrameReachMax));
-            text.AppendLine("  with a " + r.StemLength.ToString("0") + " mm stem at " + r.StemAngle.ToString("+0;−0;0") + "°, " + r.Spacers.ToString("0") + " mm spacers, " + r.HeadTubeAngle.ToString("0.#") + "° head tube" + (r.AeroPads ? ", pads " + r.HandUp.ToString("0") + " mm above and " + Math.Abs(r.BarReach).ToString("0") + " mm " + (r.BarReach < 0 ? "behind" : "ahead of") + " the stem clamp." : dropBar ? ", " + r.BarReach.ToString("0") + " mm bar reach." : "."));
+            text.AppendLine("  with a " + r.StemLength.ToString("0") + " mm stem at " + r.StemAngle.ToString("+0;−0;0") + "°, " + r.Spacers.ToString("0") + " mm spacers on a " + r.HeadsetStack.ToString("0") + " mm headset + stem clamp, " + r.HeadTubeAngle.ToString("0.#") + "° head tube" + (r.AeroPads ? ", pads " + r.HandUp.ToString("0") + " mm above and " + Math.Abs(r.BarReach).ToString("0") + " mm " + (r.BarReach < 0 ? "behind" : "ahead of") + " the stem clamp." : dropBar ? ", " + r.BarReach.ToString("0") + " mm bar reach." : "."));
             text.AppendLine("  Compare with the stack and reach in the frame maker's geometry chart.");
             if (r.BarWidth > 0)
             {
@@ -475,6 +486,15 @@ namespace CassetteMotionPro.Workspace
             return v > 0 ? "+" + v.ToString("0") : v < 0 ? "−" + (-v).ToString("0") : "0";
         }
 
+        // A saved rider measurement in millimetres. Values under 300 come from sessions that stored centimetres.
+        private static string Millimetres(string saved)
+        {
+            double value;
+            if (string.IsNullOrWhiteSpace(saved) || !MeasurementNumber.TryParse(saved, out value)) return saved ?? string.Empty;
+            if (value > 0 && value < 300) value *= 10;
+            return value.ToString("0.#", CultureInfo.CurrentCulture);
+        }
+
         private static string Mm(double value)
         {
             return (Math.Round(value).ToString("0", CultureInfo.CurrentCulture) + " mm").PadLeft(8);
@@ -499,6 +519,7 @@ namespace CassetteMotionPro.Workspace
             session.RiderSternalNotchHeight = sternum.Text.Trim();
             session.RiderArmLength = arm.Text.Trim();
             session.RiderShoulderWidth = shoulders.Text.Trim();
+            session.SizingSaddleHeight = saddle.Text.Trim();
             session.RiderFlexibility = Selected(flexibility);
             session.SizingBikeType = Selected(bikeType);
             session.SizingRidingStyle = Selected(style);
@@ -511,6 +532,7 @@ namespace CassetteMotionPro.Workspace
             session.SizingHeadTubeAngle = Kept(headTube);
             session.SizingBarReach = Kept(barReach);
             session.SizingPadRise = Kept(padRise);
+            session.SizingHeadsetStack = Kept(headset);
             session.SizingSummary = StripComparison(summary);
             session.HideSizingInReport = !showInReport.Checked;
             Changed = true;

@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.40.7 Live joints start on the bike in the middle of the picture
+## Current milestone: 1.41.0 Bike Sizing in millimetres, headset stack field
 
-1.40.7 makes the live joint figure start on the rider on the bike in the middle of the camera picture. When the live joints start, or lose the rider, they now look first at a square in the middle of the picture (as tall as the picture), where the bike is in a normal fit setup, and search the whole picture only if nobody is found there; before, they searched the whole wide picture at once and could start on another bike, a trainer stand or a person at the side. Once the rider is found they are followed as before. 1.40.6 centred the live camera picture and fitted it to the screen.
+1.41.0 puts all Bike Sizing inputs in millimetres: height, inseam, floor to sternal notch, arm length and shoulder width are now entered and saved in mm, like the cockpit fields. Sessions saved before 1.41.0 stored these in centimetres and are converted when they are opened (any rider measurement under 300 is taken as centimetres). It also adds a "Headset + stem clamp (mm)" cockpit field: the height along the steerer from the top of the head tube to the middle of the stem clamp, not counting spacers. It defaults to 55 mm (it was a fixed 30 mm), which suits modern integrated headsets: compared with a Retül fit of a 190 cm rider on a 604 mm stack frame with a 110 mm −6° stem and 25 mm of spacers, the frame stack estimate moves from 635 to 611 mm. Frames That Fit uses the same value. An optional "Known saddle height (mm)" field takes a saddle height you already know (from the current bike or an earlier fit) and uses it for the saddle and hip position instead of the inseam formula, while the inseam still sets the torso length; the estimate shows what the formula would have given, for comparison.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.
