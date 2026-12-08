@@ -1846,6 +1846,7 @@ namespace CassetteMotionPro.Workspace
             PointF correctedGrip = GetMeasurementPoint(grip);
             PointF handlebarReference = grip;
             PointF correctedHandlebarReference = correctedGrip;
+            double handlebarEdgeMillimeters = 0; // + forward: bar front or back edge instead of the bar centre
 
             if (advancedLandmarks.Checked && landmarkPoints.Count >= 6)
             {
@@ -1859,6 +1860,7 @@ namespace CassetteMotionPro.Workspace
                     double forwardDirection = correctedFrontAxleForDirection.X >= correctedRearAxleForDirection.X ? 1.0 : -1.0;
                     double radiusPixels = GetHorizontalUnitsForMillimeters(Decimal.ToDouble(handlebarDiameter.Value) / 2.0);
                     double edgeDirection = handlebarReferenceMode.SelectedIndex == 1 ? forwardDirection : -forwardDirection;
+                    handlebarEdgeMillimeters = edgeDirection * Decimal.ToDouble(handlebarDiameter.Value) / 2.0;
                     correctedHandlebarReference = new PointF(
                         (float)(correctedHandlebarReference.X + edgeDirection * radiusPixels),
                         correctedHandlebarReference.Y);
@@ -1899,6 +1901,27 @@ namespace CassetteMotionPro.Workspace
                 }
             }
 
+            // Points above the wheels (saddle, hoods, bar) are measured like saddle height: one scale from the known wheelbase
+            // for both axes after levelling, times the tape-calibrated vertical correction. The 8-point wheel perspective model
+            // is fitted at wheel height only and compresses heights at the bars (a Retül-checked fit read Handlebar Y 635 mm
+            // against about 738). The perspective values are kept in the summary for comparison.
+            double perspectiveHandlebarX = handlebarX, perspectiveHandlebarY = handlebarY;
+            bool wheelbaseScaledPoints = false;
+            double bbToBarX, bbToBarY, tipToBbX, tipToBbY, tipToGripX, tipToGripY;
+            if (!tapeAssistedHandlebarCoordinates &&
+                TryWheelbaseScaledDifference(bottomBracket, handlebarReference, out bbToBarX, out bbToBarY) &&
+                TryWheelbaseScaledDifference(saddleTip, bottomBracket, out tipToBbX, out tipToBbY) &&
+                TryWheelbaseScaledDifference(saddleTip, grip, out tipToGripX, out tipToGripY))
+            {
+                wheelbaseScaledPoints = true;
+                handlebarX = -bbToBarX + handlebarEdgeMillimeters;
+                handlebarY = bbToBarY;
+                saddleSetback = tipToBbX;
+                imageSaddleTipToGripReach = Math.Sqrt((tipToGripX * tipToGripX) + (tipToGripY * tipToGripY));
+                if (!useTapeSaddleTipToGrip.Checked)
+                    saddleTipToGripReach = imageSaddleTipToGripReach;
+            }
+
             calculatedValues = new Dictionary<string, string>();
             calculatedValues["SaddleHeight"] = FormatMillimeters(saddleHeight);
             calculatedValues["SaddleHeightSource"] = hybridSaddleHeight
@@ -1912,7 +1935,12 @@ namespace CassetteMotionPro.Workspace
             calculatedValues["HandlebarY"] = FormatMillimeters(handlebarY);
             calculatedValues["HandlebarCoordinateSource"] = tapeAssistedHandlebarCoordinates
                 ? "BB reference + tape saddle-tip-to-bar-center length + image direction"
-                : "BB reference + calibrated image position";
+                : wheelbaseScaledPoints
+                    ? (verticalScaleCalibrated ? "Wheelbase scale + tape-calibrated vertical, like saddle height" : "Wheelbase scale, like saddle height (vertical tape check recommended)") +
+                      (perspectiveTransform != null
+                          ? " · perspective model gave X " + FormatMillimeters(perspectiveHandlebarX) + ", Y " + FormatMillimeters(perspectiveHandlebarY)
+                          : string.Empty)
+                    : "BB reference + calibrated image position";
 
             if (advancedLandmarks.Checked && landmarkPoints.Count >= advancedLandmarkNames.Length)
             {
@@ -1926,6 +1954,14 @@ namespace CassetteMotionPro.Workspace
                 double crankLength = MeasurementDistance(correctedBottomBracket, correctedPedalSpindle);
                 double handlebarReach = MeasurementHorizontalDifference(correctedHandlebarReference, correctedSaddleTip);
                 double handlebarDrop = MeasurementVerticalDifference(correctedHandlebarReference, correctedSaddleTop);
+                double barToTipX, barToTipY, barToTopX, barToTopY;
+                if (wheelbaseScaledPoints &&
+                    TryWheelbaseScaledDifference(handlebarReference, saddleTip, out barToTipX, out barToTipY) &&
+                    TryWheelbaseScaledDifference(handlebarReference, saddleTop, out barToTopX, out barToTopY))
+                {
+                    handlebarReach = barToTipX + handlebarEdgeMillimeters;
+                    handlebarDrop = barToTopY;
+                }
                 double wheelbase = Math.Abs(MeasurementHorizontalDifference(correctedFrontAxle, correctedRearAxle));
 
                 calculatedValues["CrankLength"] = FormatMillimeters(crankLength);
@@ -2051,7 +2087,7 @@ namespace CassetteMotionPro.Workspace
             AddBikeMetricQualityWarning(warnings, "Saddle setback", "SaddleSetback", -120, 60);
             AddBikeMetricQualityWarning(warnings, "Saddle tip to grip", "SaddleTipToGripReach", 350, 750);
             AddBikeMetricQualityWarning(warnings, "Handlebar X", "HandlebarX", 300, 700);
-            AddBikeMetricQualityWarning(warnings, "Handlebar Y", "HandlebarY", -180, 180);
+            AddBikeMetricQualityWarning(warnings, "Handlebar Y", "HandlebarY", 400, 950);
             return warnings.Count == 0 ? "QUALITY CHECK: PASS" : "QUALITY CHECK: REVIEW\n• " + string.Join("\n• ", warnings.ToArray());
         }
 
@@ -3008,6 +3044,16 @@ namespace CassetteMotionPro.Workspace
             dy *= verticalScaleCorrection;
             millimeters = Math.Sqrt((dx * dx) + (dy * dy));
             return !double.IsNaN(millimeters) && !double.IsInfinity(millimeters) && millimeters > 0;
+        }
+
+        // first minus second in millimetres (x forward in image terms, y down), with the wheelbase scale on both axes after
+        // levelling and the tape-calibrated correction on the vertical, the same way saddle height is measured.
+        private bool TryWheelbaseScaledDifference(PointF first, PointF second, out double dx, out double dy)
+        {
+            if (!TryGetWheelbaseScaledComponents(first, second, out dx, out dy))
+                return false;
+            dy *= verticalScaleCorrection;
+            return true;
         }
 
         private bool TryGetWheelbaseScaledComponents(PointF first, PointF second, out double dx, out double dy)
