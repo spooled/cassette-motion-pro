@@ -164,7 +164,7 @@ namespace CassetteMotionPro.Workspace
             result = null;
             error = null;
             if (input == null) { error = "No measurements."; return false; }
-            if (!(input.Height >= 1200 && input.Height <= 2200)) { error = "Height should be between 1200 and 2200 mm (enter millimetres: 1750 for a 175 cm rider)."; return false; }
+            if (!(input.Height >= 1200 && input.Height <= 2200)) { error = "Height should be between 120 and 220 cm."; return false; }
             if (!(input.Inseam >= 0.38 * input.Height && input.Inseam <= 0.56 * input.Height)) { error = "Inseam looks wrong for this height (usually 44–50% of height). Measure floor to crotch with a book pressed up firmly."; return false; }
             if (!(input.SternalNotch >= 0.74 * input.Height && input.SternalNotch <= 0.88 * input.Height)) { error = "Floor to sternal notch looks wrong for this height (usually about 82% of height)."; return false; }
             if (!(input.ArmLength >= 0.30 * input.Height && input.ArmLength <= 0.45 * input.Height)) { error = "Arm length looks wrong for this height (shoulder bony point to centre of a closed fist is usually about 37% of height)."; return false; }

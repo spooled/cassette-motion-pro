@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.41.3 Known saddle height no longer moves the hands; Handlebar X sign fix
+## Current milestone: 1.41.4 Rider measurements back in centimetres
 
-1.41.3 keeps the Bike Sizing hand position and frame size on the inseam formula when a known saddle height is entered. The entered height is shown as the saddle height and used for the saddle-to-hands drop, but it no longer moves the rider's hip: for a 190 cm rider checked against Retül, entering the real 820 mm saddle moved the estimated hands 70 mm too high, while the inseam formula had them within 1–15 mm. It also fixes Handlebar X, handlebar reach and saddle setback coming out negative in guided capture when the bike faces left in the picture (since 1.41.1): forward is now always towards the front axle. 1.41.2 added the near-camera correction for the hoods.
+1.41.4 puts the Bike Sizing rider measurements (height, inseam, floor to sternal notch, arm length, shoulder width) back in centimetres on screen; the cockpit and saddle fields stay in millimetres. They are still saved in millimetres, so sessions from any version open correctly, and a value of 300 or more typed in a rider field is read as millimetres. 1.41.3 kept the Bike Sizing hand position and frame size on the inseam formula when a known saddle height is entered. The entered height is shown as the saddle height and used for the saddle-to-hands drop, but it no longer moves the rider's hip: for a 190 cm rider checked against Retül, entering the real 820 mm saddle moved the estimated hands 70 mm too high, while the inseam formula had them within 1–15 mm. It also fixed Handlebar X, handlebar reach and saddle setback coming out negative in guided capture when the bike faces left in the picture (since 1.41.1): forward is now always towards the front axle. 1.41.2 added the near-camera correction for the hoods.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.

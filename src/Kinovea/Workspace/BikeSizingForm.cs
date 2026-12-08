@@ -73,7 +73,7 @@ namespace CassetteMotionPro.Workspace
             Controls.Add(layout);
 
             Label heading = new Label();
-            heading.Text = "Enter the rider's measurements (barefoot, in mm). The estimate gives a starting position and frame size; confirm it on the bike.";
+            heading.Text = "Enter the rider's measurements (barefoot, in cm). The estimate gives a starting position and frame size; confirm it on the bike.";
             heading.Dock = DockStyle.Fill;
             heading.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
             layout.Controls.Add(heading, 0, 0);
@@ -88,11 +88,11 @@ namespace CassetteMotionPro.Workspace
             layout.Controls.Add(inputs, 0, 1);
 
             Section(inputs, "Rider");
-            Field(inputs, "Height (mm)", height, "Standing tall, barefoot, back against a wall. Millimetres: 1750 for 175 cm.");
-            Field(inputs, "Inseam (mm)", inseam, "Floor to crotch: feet 150–200 mm apart, a book pressed up firmly, measure to the top of the book.");
-            Field(inputs, "Floor to sternal notch (mm)", sternum, "Floor to the dip at the top of the breastbone, between the collarbones.");
-            Field(inputs, "Arm length (mm)", arm, "Shoulder bony point (acromion) to the centre of a closed fist, arm straight out to the side.");
-            Field(inputs, "Shoulder width (mm)", shoulders, "Optional. Acromion to acromion (bony points on top of the shoulders). Used for drop-bar width.");
+            Field(inputs, "Height (cm)", height, "Standing tall, barefoot, back against a wall.");
+            Field(inputs, "Inseam (cm)", inseam, "Floor to crotch: feet 15–20 cm apart, a book pressed up firmly, measure to the top of the book.");
+            Field(inputs, "Floor to sternal notch (cm)", sternum, "Floor to the dip at the top of the breastbone, between the collarbones.");
+            Field(inputs, "Arm length (cm)", arm, "Shoulder bony point (acromion) to the centre of a closed fist, arm straight out to the side.");
+            Field(inputs, "Shoulder width (cm)", shoulders, "Optional. Acromion to acromion (bony points on top of the shoulders). Used for drop-bar width.");
             Choice(inputs, "Flexibility", flexibility, new object[] { "Limited", "Average", "Good" }, "Limited: can't reach past the knees with straight legs. Good: palms to the floor.");
 
             Section(inputs, "Bike and riding");
@@ -218,11 +218,11 @@ namespace CassetteMotionPro.Workspace
         {
             filling = true;
             // Sessions before 1.41.0 saved these in centimetres; every rider measurement under 300 is one of those.
-            height.Text = Millimetres(s.RiderHeight);
-            inseam.Text = Millimetres(s.RiderInseam);
-            sternum.Text = Millimetres(s.RiderSternalNotchHeight);
-            arm.Text = Millimetres(s.RiderArmLength);
-            shoulders.Text = Millimetres(s.RiderShoulderWidth);
+            height.Text = Centimetres(s.RiderHeight);
+            inseam.Text = Centimetres(s.RiderInseam);
+            sternum.Text = Centimetres(s.RiderSternalNotchHeight);
+            arm.Text = Centimetres(s.RiderArmLength);
+            shoulders.Text = Centimetres(s.RiderShoulderWidth);
             saddle.Text = s.SizingSaddleHeight ?? string.Empty;
             Choose(flexibility, s.RiderFlexibility, "Average");
             string type = s.SizingBikeType;
@@ -319,8 +319,8 @@ namespace CassetteMotionPro.Workspace
                 results.Text = text.ToString();
                 return;
             }
-            input.Height = h; input.Inseam = i; input.SternalNotch = s; input.ArmLength = a;
-            input.ShoulderWidth = Number(shoulders, out w) ? w : 0;
+            input.Height = ToMillimetres(h); input.Inseam = ToMillimetres(i); input.SternalNotch = ToMillimetres(s); input.ArmLength = ToMillimetres(a);
+            input.ShoulderWidth = Number(shoulders, out w) ? ToMillimetres(w) : 0;
             input.BikeType = Selected(bikeType);
             input.Style = Selected(style);
             input.Flexibility = Selected(flexibility);
@@ -486,13 +486,26 @@ namespace CassetteMotionPro.Workspace
             return v > 0 ? "+" + v.ToString("0") : v < 0 ? "−" + (-v).ToString("0") : "0";
         }
 
-        // A saved rider measurement in millimetres. Values under 300 come from sessions that stored centimetres.
-        private static string Millimetres(string saved)
+        // Rider measurements are typed in centimetres and saved in millimetres. Every rider measurement is under 300 cm and
+        // over 300 mm, so a value of 300 or more is taken as millimetres (typed in mm, or saved by 1.41.0–1.41.3), and a
+        // smaller one as centimetres (typed in cm, or saved before 1.41.0).
+        private static double ToMillimetres(double value)
+        {
+            return value > 0 && value < 300 ? value * 10 : value;
+        }
+
+        private static string Centimetres(string saved)
         {
             double value;
             if (string.IsNullOrWhiteSpace(saved) || !MeasurementNumber.TryParse(saved, out value)) return saved ?? string.Empty;
-            if (value > 0 && value < 300) value *= 10;
-            return value.ToString("0.#", CultureInfo.CurrentCulture);
+            return (ToMillimetres(value) / 10.0).ToString("0.#", CultureInfo.CurrentCulture);
+        }
+
+        private static string SavedMillimetres(TextBox box)
+        {
+            double value;
+            if (!MeasurementNumber.TryParse(box.Text, out value)) return box.Text.Trim();
+            return ToMillimetres(value).ToString("0.#", CultureInfo.InvariantCulture);
         }
 
         private static string Mm(double value)
@@ -514,11 +527,12 @@ namespace CassetteMotionPro.Workspace
 
         private void Save_Click(object sender, EventArgs e)
         {
-            session.RiderHeight = height.Text.Trim();
-            session.RiderInseam = inseam.Text.Trim();
-            session.RiderSternalNotchHeight = sternum.Text.Trim();
-            session.RiderArmLength = arm.Text.Trim();
-            session.RiderShoulderWidth = shoulders.Text.Trim();
+            // Saved in millimetres (as since 1.41.0), whichever unit was typed.
+            session.RiderHeight = SavedMillimetres(height);
+            session.RiderInseam = SavedMillimetres(inseam);
+            session.RiderSternalNotchHeight = SavedMillimetres(sternum);
+            session.RiderArmLength = SavedMillimetres(arm);
+            session.RiderShoulderWidth = SavedMillimetres(shoulders);
             session.SizingSaddleHeight = saddle.Text.Trim();
             session.RiderFlexibility = Selected(flexibility);
             session.SizingBikeType = Selected(bikeType);
