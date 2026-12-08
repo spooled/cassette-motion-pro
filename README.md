@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.40.1 GoPro support removed
+## Current milestone: 1.40.7 Live joints start on the bike in the middle of the picture
 
-1.40.1 removes the GoPro Webcam support added in 1.38.1, as the studio no longer uses a GoPro: the GoPro first-connection rule, the built-in "GoPro HERO webcam (USB)" camera profile and the GoPro step in the camera check are gone. Every USB camera, including a GoPro if one is ever connected, now uses the general rule from 1.39.1 (1920×1080 at the highest frame rate up to 120 fps, usually MJPG). The camera format log and the no-frames message stay. 1.40.0 added Triathlon / TT to Bike Sizing (elbow pad stack and reach, frames for them).
+1.40.7 makes the live joint figure start on the rider on the bike in the middle of the camera picture. When the live joints start, or lose the rider, they now look first at a square in the middle of the picture (as tall as the picture), where the bike is in a normal fit setup, and search the whole picture only if nobody is found there; before, they searched the whole wide picture at once and could start on another bike, a trainer stand or a person at the side. Once the rider is found they are followed as before. 1.40.6 centred the live camera picture and fitted it to the screen.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.

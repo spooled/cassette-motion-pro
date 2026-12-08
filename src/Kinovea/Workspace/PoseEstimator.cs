@@ -59,8 +59,10 @@ namespace CassetteMotionPro.Workspace
 
         /// <summary>
         /// Live views: follow the rider from one reading to the next. When the last reading found the rider, look only at a
-        /// square around where they were (one pass instead of two, and sharper than the whole frame); otherwise search the whole
-        /// frame again. crop carries the square from one call to the next and is cleared when the rider is lost.
+        /// square around where they were (one pass instead of two, and sharper than the whole frame); otherwise look first at a
+        /// square in the middle of the frame, where the bike is in a normal fit setup (so the figure starts on the rider, not on
+        /// a bike or person at the side), and search the whole frame only if nobody is found there. crop carries the square from
+        /// one call to the next and is cleared when the rider is lost.
         /// </summary>
         public static PoseDetection DetectTracked(Bitmap frame, ref RectangleF? crop, bool quick = false)
         {
@@ -80,6 +82,7 @@ namespace CassetteMotionPro.Workspace
                         result = Run(frame, crop.Value);
                         if (result != null && (Average(result) < 0.3 || Found(result) < 5)) result = null; // lost the rider: search again
                     }
+                    if (result == null) result = FromCentre(frame);
                     if (result == null) result = Refined(frame, quick);
                     crop = result == null ? null : CropAround(result, frame, 1.6F);
                     return result;
@@ -90,6 +93,17 @@ namespace CassetteMotionPro.Workspace
                 Fail(exception.GetType().Name + ": " + exception.Message, exception.ToString());
                 return null;
             }
+        }
+
+        // A square as tall as the frame, in the middle of it. Returns the rider found there, or null when nobody clear is there.
+        private static PoseDetection FromCentre(Bitmap frame)
+        {
+            float side = Math.Min(frame.Width, frame.Height);
+            if (side < 64) return null;
+            RectangleF centre = new RectangleF((frame.Width - side) / 2F, (frame.Height - side) / 2F, side, side);
+            PoseDetection result = Run(frame, centre);
+            if (result == null || Average(result) < 0.3 || Found(result) < 5) return null;
+            return result;
         }
 
         private static int Found(PoseDetection d)
