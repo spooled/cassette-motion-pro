@@ -21,7 +21,7 @@ namespace CassetteMotionPro.Workspace
     public static class FitSessionReportGenerator
     {
         private const string ConfidentialNotice = "Confidential bike fit report prepared for the named client.";
-        private const string ReportVersion = "1.41.4";
+        private const string ReportVersion = "1.42.0";
         // Subfolder of a report package that holds fitter-only files. It is never included in the client ZIP.
         public const string FitterOnlyFolderName = "Fitter Only";
         private const string BrandLogoResourceName = "CassetteMotionPro.Brand.Logo.png";
@@ -260,9 +260,12 @@ namespace CassetteMotionPro.Workspace
             text.AppendLine("----------------");
             AddSummaryMetric(text, "Saddle height", session.SaddleHeightBefore, session.SaddleHeightAfter, !session.HideBeforeMeasurementsInReport);
             AddSummaryMetric(text, "Saddle setback", session.SaddleSetbackBefore, session.SaddleSetbackAfter, !session.HideBeforeMeasurementsInReport);
-            AddSummaryMetric(text, "Saddle tip to grip reach", session.SaddleTipToGripReachBefore, session.SaddleTipToGripReachAfter, !session.HideBeforeMeasurementsInReport);
-            AddSummaryMetric(text, "Handlebar X", session.HandlebarXBefore, session.HandlebarXAfter, !session.HideBeforeMeasurementsInReport);
-            AddSummaryMetric(text, "Handlebar Y", session.HandlebarYBefore, session.HandlebarYAfter, !session.HideBeforeMeasurementsInReport);
+            bool retul = UsesRetulDefinitions(session);
+            AddSummaryMetric(text, retul ? "Grip reach" : "Saddle tip to hood reach (older definition)", session.SaddleTipToGripReachBefore, session.SaddleTipToGripReachAfter, !session.HideBeforeMeasurementsInReport);
+            AddSummaryMetric(text, retul ? "BB to grip reach" : "Handlebar X (older definition)", session.HandlebarXBefore, session.HandlebarXAfter, !session.HideBeforeMeasurementsInReport);
+            AddSummaryMetric(text, retul ? "BB to grip stack" : "Handlebar Y (older definition)", session.HandlebarYBefore, session.HandlebarYAfter, !session.HideBeforeMeasurementsInReport);
+            foreach (ReportRow extra in RetulExtraRows(session))
+                AddSummaryMetric(text, extra.Label, extra.Before, extra.After, !session.HideBeforeMeasurementsInReport);
             AddSummaryMetric(text, "Crank length", session.CrankLengthBefore, session.CrankLengthAfter, !session.HideBeforeMeasurementsInReport);
             AddSummaryMetric(text, "Wheelbase", session.WheelbaseBefore, session.WheelbaseAfter, !session.HideBeforeMeasurementsInReport);
             text.AppendLine();
@@ -351,15 +354,15 @@ namespace CassetteMotionPro.Workspace
 
             ReviewRequiredMetric(issues, "Saddle height", session.SaddleHeightBefore, session.SaddleHeightAfter, "Use Guided Capture or Distance from BB center to saddle top. Confirm the value is entered in mm.");
             ReviewRequiredMetric(issues, "Saddle setback", session.SaddleSetbackBefore, session.SaddleSetbackAfter, "Use horizontal distance from BB vertical line to saddle tip. Negative is OK when the saddle tip is behind the BB.");
-            ReviewRequiredMetric(issues, "Saddle tip to grip reach", session.SaddleTipToGripReachBefore, session.SaddleTipToGripReachAfter, "Use the straight-line distance from saddle tip to grip/hood contact point.");
-            ReviewRequiredMetric(issues, "Handlebar X", session.HandlebarXBefore, session.HandlebarXAfter, "Use horizontal distance from BB center to grip/hood contact point.");
-            ReviewRequiredMetric(issues, "Handlebar Y", session.HandlebarYBefore, session.HandlebarYAfter, "Use vertical distance from BB center to grip/hood contact point. Recheck image level/calibration if this looks strange.");
+            ReviewRequiredMetric(issues, "Grip reach", session.SaddleTipToGripReachBefore, session.SaddleTipToGripReachAfter, "Use the horizontal distance from the saddle tip to the trough of the grip.");
+            ReviewRequiredMetric(issues, "BB to grip reach", session.HandlebarXBefore, session.HandlebarXAfter, "Use the horizontal distance from the BB centre to the trough of the grip.");
+            ReviewRequiredMetric(issues, "BB to grip stack", session.HandlebarYBefore, session.HandlebarYAfter, "Use the vertical distance from the BB centre to the trough of the grip. Recheck image level/calibration if this looks strange.");
 
             ReviewMetricRange(warnings, "Saddle height After", session.SaddleHeightAfter, 500, 900, "mm", "If low or high, recheck calibration and the BB to saddle top click points.");
             ReviewMetricRange(warnings, "Saddle setback After", session.SaddleSetbackAfter, -120, 60, "mm", "Behind BB should be negative. If the sign is backwards, use Flip Setback Sign or re-enter the value.");
-            ReviewMetricRange(warnings, "Saddle tip to grip reach After", session.SaddleTipToGripReachAfter, 350, 750, "mm", "If short or long, confirm you clicked saddle tip and the actual grip/hood contact point.");
-            ReviewMetricRange(warnings, "Handlebar X After", session.HandlebarXAfter, 300, 700, "mm", "Confirm this is horizontal distance from BB to the grip/hood contact point.");
-            ReviewMetricRange(warnings, "Handlebar Y After", session.HandlebarYAfter, -180, 180, "mm", "Confirm the image is level and the vertical direction is correct.");
+            ReviewMetricRange(warnings, "Grip reach After", session.SaddleTipToGripReachAfter, 350, 800, "mm", "If short or long, confirm you clicked the saddle tip and the trough of the grip.");
+            ReviewMetricRange(warnings, "BB to grip reach After", session.HandlebarXAfter, 300, 700, "mm", "Confirm this is the horizontal distance from the BB to the trough of the grip.");
+            ReviewMetricRange(warnings, "BB to grip stack After", session.HandlebarYAfter, 400, 950, "mm", "Confirm the image is level and the vertical direction is correct.");
 
             StringBuilder text = new StringBuilder();
             text.AppendLine("Cassette Motion Pro - Bike Metrics Review");
@@ -1083,24 +1086,46 @@ namespace CassetteMotionPro.Workspace
                 }, !session.HideBeforeMeasurementsInReport);
             }
 
+            bool retulTables = UsesRetulDefinitions(session);
+            if (!retulTables)
+                html.AppendLine("<p class=\"section-kicker\">Measured before Cassette Motion Pro used Retül's definitions: the hand point was the top of the hood and saddle-to-hood reach was a straight line, so these numbers do not compare directly with Retül reports or with later fits.</p>");
+            else
+                html.AppendLine("<p class=\"section-kicker\">Measured with Retül's definitions: the grip is the trough of the hood; reach is horizontal; drops are negative below the saddle.</p>");
+
             html.AppendLine("<h3>Contact points</h3>");
-            AddMeasurementTable(html, new[]
+            List<ReportRow> contact = new List<ReportRow>
             {
                 Row("Saddle height", session.SaddleHeightBefore, session.SaddleHeightAfter),
-                Row("Saddle setback", session.SaddleSetbackBefore, session.SaddleSetbackAfter),
-                Row("Saddle tip to grip reach", session.SaddleTipToGripReachBefore, session.SaddleTipToGripReachAfter),
-                Row("Crank length", session.CrankLengthBefore, session.CrankLengthAfter),
-                Row("Wheelbase", session.WheelbaseBefore, session.WheelbaseAfter)
-            }, !session.HideBeforeMeasurementsInReport);
+                Row("Saddle setback", session.SaddleSetbackBefore, session.SaddleSetbackAfter)
+            };
+            AddIfFilled(contact, "Eff. seat tube angle", session.EffSeatTubeAngleBefore, session.EffSeatTubeAngleAfter);
+            contact.Add(Row(retulTables ? "Grip reach" : "Saddle tip to hood reach", session.SaddleTipToGripReachBefore, session.SaddleTipToGripReachAfter));
+            AddIfFilled(contact, "Grip drop", session.GripDropBefore, session.GripDropAfter);
+            contact.Add(Row("Crank length", session.CrankLengthBefore, session.CrankLengthAfter));
+            contact.Add(Row("Wheelbase", session.WheelbaseBefore, session.WheelbaseAfter));
+            AddMeasurementTable(html, contact, !session.HideBeforeMeasurementsInReport);
 
             html.AppendLine("<h3>Handlebar position</h3>");
-            AddMeasurementTable(html, new[]
+            List<ReportRow> handlebar = new List<ReportRow>
             {
-                Row("Handlebar X", session.HandlebarXBefore, session.HandlebarXAfter),
-                Row("Handlebar Y", session.HandlebarYBefore, session.HandlebarYAfter),
+                Row(retulTables ? "BB to grip reach" : "Handlebar X", session.HandlebarXBefore, session.HandlebarXAfter),
+                Row(retulTables ? "BB to grip stack" : "Handlebar Y", session.HandlebarYBefore, session.HandlebarYAfter),
                 Row("Handlebar reach", session.HandlebarReachBefore, session.HandlebarReachAfter),
                 Row("Handlebar drop", session.HandlebarDropBefore, session.HandlebarDropAfter)
-            }, !session.HideBeforeMeasurementsInReport);
+            };
+            AddIfFilled(handlebar, "Handlebar stack", session.HandlebarStackBefore, session.HandlebarStackAfter);
+            AddIfFilled(handlebar, "Handlebar reach (BB)", session.HandlebarStackReachBefore, session.HandlebarStackReachAfter);
+            AddIfFilled(handlebar, "Bar reach", session.BarReachBefore, session.BarReachAfter);
+            AddMeasurementTable(html, handlebar, !session.HideBeforeMeasurementsInReport);
+
+            List<ReportRow> frame = new List<ReportRow>();
+            AddIfFilled(frame, "Frame stack", session.FrameStackBefore, session.FrameStackAfter);
+            AddIfFilled(frame, "Frame reach", session.FrameReachBefore, session.FrameReachAfter);
+            if (frame.Count > 0)
+            {
+                html.AppendLine("<h3>Frame</h3>");
+                AddMeasurementTable(html, frame, !session.HideBeforeMeasurementsInReport);
+            }
 
             html.AppendLine("<h3>Foot interface</h3>");
             AddMeasurementTable(html, new[]
@@ -1265,7 +1290,8 @@ namespace CassetteMotionPro.Workspace
                 !string.IsNullOrWhiteSpace(session.WheelbaseBefore) ||
                 !string.IsNullOrWhiteSpace(session.WheelbaseAfter) ||
                 !string.IsNullOrWhiteSpace(session.CleatPositionBefore) ||
-                !string.IsNullOrWhiteSpace(session.CleatPositionAfter);
+                !string.IsNullOrWhiteSpace(session.CleatPositionAfter) ||
+                RetulExtraRows(session).Count > 0;
         }
 
         private static void AddFitSummarySection(StringBuilder html, FitSessionRecord session)
@@ -1279,6 +1305,33 @@ namespace CassetteMotionPro.Workspace
             AddFitSummaryPanelIfRecorded(html, "Follow-up plan", session.FitSummaryFollowUp, false, "follow-up");
             AddFitSummaryPanelIfRecorded(html, "Recommendations", session.FitSummaryRecommendations, true, "recommendation");
             html.AppendLine("</div>");
+        }
+
+        // Sessions measured from 1.42.0 record "Retül definitions"; older ones used the hood top and straight-line reach.
+        private static bool UsesRetulDefinitions(FitSessionRecord session)
+        {
+            return string.Equals(session.BikeMeasurementStandardAfter, FitSessionRecord.RetulMeasurementStandard, StringComparison.Ordinal) ||
+                string.Equals(session.BikeMeasurementStandardBefore, FitSessionRecord.RetulMeasurementStandard, StringComparison.Ordinal);
+        }
+
+        private static void AddIfFilled(List<ReportRow> rows, string label, string before, string after)
+        {
+            if (!string.IsNullOrWhiteSpace(before) || !string.IsNullOrWhiteSpace(after))
+                rows.Add(Row(label, before, after));
+        }
+
+        // The Retül measurements added in 1.42.0 that have a value in this session.
+        private static List<ReportRow> RetulExtraRows(FitSessionRecord session)
+        {
+            List<ReportRow> rows = new List<ReportRow>();
+            AddIfFilled(rows, "Eff. seat tube angle", session.EffSeatTubeAngleBefore, session.EffSeatTubeAngleAfter);
+            AddIfFilled(rows, "Grip drop", session.GripDropBefore, session.GripDropAfter);
+            AddIfFilled(rows, "Handlebar stack", session.HandlebarStackBefore, session.HandlebarStackAfter);
+            AddIfFilled(rows, "Handlebar reach (BB)", session.HandlebarStackReachBefore, session.HandlebarStackReachAfter);
+            AddIfFilled(rows, "Bar reach", session.BarReachBefore, session.BarReachAfter);
+            AddIfFilled(rows, "Frame stack", session.FrameStackBefore, session.FrameStackAfter);
+            AddIfFilled(rows, "Frame reach", session.FrameReachBefore, session.FrameReachAfter);
+            return rows;
         }
 
         private static bool HasAnyFinalPositionMetric(FitSessionRecord session)
@@ -1297,9 +1350,10 @@ namespace CassetteMotionPro.Workspace
             html.AppendLine("<div class=\"final-snapshot\">");
             AddSnapshotCard(html, "Saddle height", session.SaddleHeightAfter);
             AddSnapshotCard(html, "Saddle setback", session.SaddleSetbackAfter);
-            AddSnapshotCard(html, "Saddle to grip", session.SaddleTipToGripReachAfter);
-            AddSnapshotCard(html, "Handlebar X", session.HandlebarXAfter);
-            AddSnapshotCard(html, "Handlebar Y", session.HandlebarYAfter);
+            bool retulSnapshot = UsesRetulDefinitions(session);
+            AddSnapshotCard(html, retulSnapshot ? "Grip reach" : "Saddle to hood", session.SaddleTipToGripReachAfter);
+            AddSnapshotCard(html, retulSnapshot ? "BB to grip reach" : "Handlebar X", session.HandlebarXAfter);
+            AddSnapshotCard(html, retulSnapshot ? "BB to grip stack" : "Handlebar Y", session.HandlebarYAfter);
             html.AppendLine("</div>");
         }
 
