@@ -42,16 +42,16 @@ namespace CassetteMotionPro.Workspace
         private readonly string[] basicLandmarkNames = new string[]
         {
             "Bottom bracket center",
-            "Saddle top",
+            "Saddle centre",
             "Saddle tip",
-            "Hood hand-contact point"
+            "Grip trough (hood)"
         };
         private readonly string[] advancedLandmarkNames = new string[]
         {
             "Bottom bracket center",
-            "Saddle top",
+            "Saddle centre",
             "Saddle tip",
-            "Hood hand-contact point",
+            "Grip trough (hood)",
             "Pedal spindle",
             "Handlebar center",
             "Front axle",
@@ -242,9 +242,9 @@ namespace CassetteMotionPro.Workspace
                 "4. Optional: set a floor or axle level reference.\n" +
                 "5. Suggest Bike Landmarks, or place them manually.\n" +
                 "   • Bottom bracket center\n" +
-                "   • Saddle top\n" +
+                "   • Saddle centre (middle of the saddle's top, where saddle height is measured)\n" +
                 "   • Saddle tip\n" +
-                "   • Hood hand-contact point (top of rubber hood where the palm rests)\n" +
+                "   • Grip trough: the lowest point of the hood's top, where the hand sits (the Retül grip point)\n" +
                 "   • Advanced: click bar center or an edge using its diameter\n" +
                 "5. Confirm and drag every orange point to fine-tune it.\n" +
                 "6. Review confidence, then save to Before or After.";
@@ -1949,55 +1949,63 @@ namespace CassetteMotionPro.Workspace
             bool hybridSaddleHeight = TryCalculateWheelbaseScaledDistance(bottomBracket, saddleTop, out saddleHeight);
             if (!hybridSaddleHeight)
                 saddleHeight = MeasurementDistance(correctedBottomBracket, correctedSaddleTop);
-            double saddleSetback = MeasurementHorizontalDifference(correctedSaddleTip, correctedBottomBracket);
-            // Match the physical tape measurement. Handlebar reach remains the
-            // separate horizontal measurement calculated below.
-            double imageSaddleTipToGripReach = MeasurementDistance(correctedSaddleTip, correctedGrip);
-            double saddleTipToGripReach = useTapeSaddleTipToGrip.Checked
-                ? Decimal.ToDouble(tapeSaddleTipToGrip.Value)
-                : imageSaddleTipToGripReach;
-            double handlebarX = MeasurementHorizontalDifference(correctedHandlebarReference, correctedBottomBracket);
-            double handlebarY = MeasurementVerticalDifference(correctedBottomBracket, correctedHandlebarReference);
-            bool tapeAssistedHandlebarCoordinates = advancedLandmarks.Checked && landmarkPoints.Count >= 6 && useTapeSaddleTipToBarCenter.Checked;
-            if (tapeAssistedHandlebarCoordinates)
+
+            // Every point as (forward, up) millimetres from the BB, the way Retül reports them. With the wheelbase calibration,
+            // like saddle height: one scale for both axes after levelling, tape-calibrated vertical. The 8-point wheel
+            // perspective model is fitted at wheel height and compresses heights at the bars (it read 635 mm where Retül put
+            // the hood at about 738), so it is only the fallback.
+            bool useWheelbase = CanUseWheelbaseVerticalCalibration();
+            double saddleX, saddleY, tipX, tipY, gripX, gripY;
+            bool scaledSaddle = LocateFromBottomBracket(bottomBracket, saddleTop, correctedBottomBracket, correctedSaddleTop, useWheelbase, out saddleX, out saddleY);
+            bool scaledTip = LocateFromBottomBracket(bottomBracket, saddleTip, correctedBottomBracket, correctedSaddleTip, useWheelbase, out tipX, out tipY);
+            bool scaledGrip = LocateFromBottomBracket(bottomBracket, grip, correctedBottomBracket, correctedGrip, useWheelbase, out gripX, out gripY);
+            bool wheelbaseScaledPoints = scaledSaddle && scaledTip && scaledGrip;
+            double perspectiveGripX = MeasurementHorizontalDifference(correctedGrip, correctedBottomBracket);
+            double perspectiveGripY = MeasurementVerticalDifference(correctedBottomBracket, correctedGrip);
+
+            // Retül definitions. Setback: BB to saddle tip, horizontal, - = behind. Grip reach: saddle tip to grip trough,
+            // horizontal. Grip drop: saddle centre to grip trough, vertical, - = grip below the saddle. BB to grip reach and
+            // stack (Handlebar X / Y): BB to grip trough. Effective seat tube angle: BB to saddle centre.
+            double saddleSetback = tipX;
+            double handlebarX = gripX, handlebarY = gripY;
+            double gripDrop = gripY - saddleY;
+            double effectiveSeatTubeAngle = Math.Atan2(saddleY, -saddleX) * 180.0 / Math.PI;
+            double gripReach = gripX - tipX;
+            bool tapeGripReach = false;
+            if (useTapeSaddleTipToGrip.Checked)
             {
-                double saddleTipX = MeasurementHorizontalDifference(correctedSaddleTip, correctedBottomBracket);
-                double saddleTipY = MeasurementVerticalDifference(correctedBottomBracket, correctedSaddleTip);
-                double barVectorX = MeasurementHorizontalDifference(correctedHandlebarReference, correctedSaddleTip);
-                double barVectorY = MeasurementVerticalDifference(correctedSaddleTip, correctedHandlebarReference);
-                double imageVectorLength = Math.Sqrt((barVectorX * barVectorX) + (barVectorY * barVectorY));
-                if (imageVectorLength > 1.0)
+                // A tape gives the straight line saddle tip to grip; Retül's grip reach is its horizontal part.
+                double tape = Decimal.ToDouble(tapeSaddleTipToGrip.Value);
+                double rise = gripY - tipY;
+                double horizontalSquared = (tape * tape) - (rise * rise);
+                if (horizontalSquared > 0)
                 {
-                    double tapeLength = Decimal.ToDouble(tapeSaddleTipToBarCenter.Value);
-                    double factor = tapeLength / imageVectorLength;
-                    handlebarX = saddleTipX + (barVectorX * factor);
-                    handlebarY = saddleTipY + (barVectorY * factor);
-                }
-                else
-                {
-                    tapeAssistedHandlebarCoordinates = false;
+                    gripReach = Math.Sqrt(horizontalSquared);
+                    tapeGripReach = true;
                 }
             }
 
-            // Points above the wheels (saddle, hoods, bar) are measured like saddle height: one scale from the known wheelbase
-            // for both axes after levelling, times the tape-calibrated vertical correction. The 8-point wheel perspective model
-            // is fitted at wheel height only and compresses heights at the bars (a Retül-checked fit read Handlebar Y 635 mm
-            // against about 738). The perspective values are kept in the summary for comparison.
-            double perspectiveHandlebarX = handlebarX, perspectiveHandlebarY = handlebarY;
-            bool wheelbaseScaledPoints = false;
-            double bbToBarX, bbToBarY, tipToBbX, tipToBbY, tipToGripX, tipToGripY;
-            if (!tapeAssistedHandlebarCoordinates &&
-                TryWheelbaseScaledDifference(bottomBracket, handlebarReference, out bbToBarX, out bbToBarY) &&
-                TryWheelbaseScaledDifference(saddleTip, bottomBracket, out tipToBbX, out tipToBbY) &&
-                TryWheelbaseScaledDifference(saddleTip, grip, out tipToGripX, out tipToGripY))
+            // Bar centre (advanced landmarks): handlebar stack / reach from the BB, Retül's handlebar reach (saddle tip to
+            // bar top, horizontal) and handlebar drop (saddle centre to bar top, - = bar below the saddle), bar reach.
+            bool hasBar = advancedLandmarks.Checked && landmarkPoints.Count >= 6;
+            bool tapeAssistedHandlebarCoordinates = false;
+            double barX = 0, barY = 0;
+            if (hasBar)
             {
-                wheelbaseScaledPoints = true;
-                handlebarX = -bbToBarX + handlebarEdgeMillimeters;
-                handlebarY = bbToBarY;
-                saddleSetback = tipToBbX;
-                imageSaddleTipToGripReach = Math.Sqrt((tipToGripX * tipToGripX) + (tipToGripY * tipToGripY));
-                if (!useTapeSaddleTipToGrip.Checked)
-                    saddleTipToGripReach = imageSaddleTipToGripReach;
+                if (LocateFromBottomBracket(bottomBracket, handlebarReference, correctedBottomBracket, correctedHandlebarReference, useWheelbase, out barX, out barY))
+                    barX += handlebarEdgeMillimeters; // the perspective fallback already shifted the corrected point
+                if (useTapeSaddleTipToBarCenter.Checked)
+                {
+                    double vx = barX - tipX, vy = barY - tipY;
+                    double length = Math.Sqrt((vx * vx) + (vy * vy));
+                    if (length > 1.0)
+                    {
+                        double factor = Decimal.ToDouble(tapeSaddleTipToBarCenter.Value) / length;
+                        barX = tipX + (vx * factor);
+                        barY = tipY + (vy * factor);
+                        tapeAssistedHandlebarCoordinates = true;
+                    }
+                }
             }
 
             calculatedValues = new Dictionary<string, string>();
@@ -2008,50 +2016,45 @@ namespace CassetteMotionPro.Workspace
                     : "Wheelbase-only estimate (vertical calibration recommended)"
                 : "Calibrated image points";
             calculatedValues["SaddleSetback"] = FormatMillimeters(saddleSetback);
-            calculatedValues["SaddleTipToGripReach"] = FormatMillimeters(saddleTipToGripReach);
+            calculatedValues["EffSeatTubeAngle"] = FormatDegrees(effectiveSeatTubeAngle);
+            calculatedValues["SaddleTipToGripReach"] = FormatMillimeters(gripReach);
+            calculatedValues["GripDrop"] = FormatMillimeters(gripDrop);
             calculatedValues["HandlebarX"] = FormatMillimeters(handlebarX);
             calculatedValues["HandlebarY"] = FormatMillimeters(handlebarY);
-            calculatedValues["HandlebarCoordinateSource"] = tapeAssistedHandlebarCoordinates
-                ? "BB reference + tape saddle-tip-to-bar-center length + image direction"
-                : wheelbaseScaledPoints
-                    ? (verticalScaleCalibrated ? "Wheelbase scale + tape-calibrated vertical, like saddle height" : "Wheelbase scale, like saddle height (vertical tape check recommended)") +
-                      (perspectiveTransform != null
-                          ? " · perspective model gave X " + FormatMillimeters(perspectiveHandlebarX) + ", Y " + FormatMillimeters(perspectiveHandlebarY)
-                          : string.Empty)
-                    : "BB reference + calibrated image position";
+            calculatedValues["MeasurementStandard"] = RetulMeasurementStandard;
+            calculatedValues["HandlebarCoordinateSource"] = wheelbaseScaledPoints
+                ? (verticalScaleCalibrated ? "Wheelbase scale + tape-calibrated vertical, like saddle height" : "Wheelbase scale, like saddle height (vertical tape check recommended)") +
+                  (perspectiveTransform != null
+                      ? " · perspective model gave BB to grip " + FormatMillimeters(perspectiveGripX) + " / " + FormatMillimeters(perspectiveGripY)
+                      : string.Empty)
+                : "BB reference + calibrated image position";
             double nearCamera = NearCameraFactor();
             if (nearCamera < 1.0)
-                calculatedValues["HandlebarCoordinateSource"] += " · hoods and bar corrected for sitting " + handOffset.Value.ToString("0", CultureInfo.InvariantCulture) +
+                calculatedValues["HandlebarCoordinateSource"] += " · grip and bar corrected for sitting " + handOffset.Value.ToString("0", CultureInfo.InvariantCulture) +
                     " mm nearer the camera (camera " + cameraDistance.Value.ToString("0", CultureInfo.InvariantCulture) + " mm away, ×" + nearCamera.ToString("0.000", CultureInfo.InvariantCulture) + ")";
             else
-                calculatedValues["HandlebarCoordinateSource"] += " · no near-camera correction (set the camera distance to correct the hoods)";
+                calculatedValues["HandlebarCoordinateSource"] += " · no near-camera correction (set the camera distance to correct the grip and bar)";
+
+            if (hasBar)
+            {
+                double barRadius = Decimal.ToDouble(handlebarDiameter.Value) / 2.0;
+                calculatedValues["HandlebarStack"] = FormatMillimeters(barY);
+                calculatedValues["HandlebarStackReach"] = FormatMillimeters(barX);
+                calculatedValues["HandlebarReach"] = FormatMillimeters(barX - tipX);
+                calculatedValues["HandlebarDrop"] = FormatMillimeters(barY + barRadius - saddleY);
+                calculatedValues["BarReach"] = FormatMillimeters(gripX - barX);
+                if (tapeAssistedHandlebarCoordinates)
+                    calculatedValues["HandlebarCoordinateSource"] += " · bar centre from the tape saddle-tip-to-bar-centre length";
+            }
 
             if (advancedLandmarks.Checked && landmarkPoints.Count >= advancedLandmarkNames.Length)
             {
                 PointF pedalSpindle = landmarkPoints[4];
-                PointF frontAxle = landmarkPoints[6];
-                PointF rearAxle = landmarkPoints[7];
-                PointF correctedFrontAxle = GetMeasurementPoint(frontAxle);
-                PointF correctedRearAxle = GetMeasurementPoint(rearAxle);
-
+                PointF correctedFrontAxle = GetMeasurementPoint(landmarkPoints[6]);
+                PointF correctedRearAxle = GetMeasurementPoint(landmarkPoints[7]);
                 PointF correctedPedalSpindle = GetMeasurementPoint(pedalSpindle);
-                double crankLength = MeasurementDistance(correctedBottomBracket, correctedPedalSpindle);
-                double handlebarReach = MeasurementHorizontalDifference(correctedHandlebarReference, correctedSaddleTip);
-                double handlebarDrop = MeasurementVerticalDifference(correctedHandlebarReference, correctedSaddleTop);
-                double barToTipX, barToTipY, barToTopX, barToTopY;
-                if (wheelbaseScaledPoints &&
-                    TryWheelbaseScaledDifference(handlebarReference, saddleTip, out barToTipX, out barToTipY) &&
-                    TryWheelbaseScaledDifference(handlebarReference, saddleTop, out barToTopX, out barToTopY))
-                {
-                    handlebarReach = barToTipX + handlebarEdgeMillimeters;
-                    handlebarDrop = barToTopY;
-                }
-                double wheelbase = Math.Abs(MeasurementHorizontalDifference(correctedFrontAxle, correctedRearAxle));
-
-                calculatedValues["CrankLength"] = FormatMillimeters(crankLength);
-                calculatedValues["HandlebarReach"] = FormatMillimeters(handlebarReach);
-                calculatedValues["HandlebarDrop"] = FormatMillimeters(handlebarDrop);
-                calculatedValues["Wheelbase"] = FormatMillimeters(wheelbase);
+                calculatedValues["CrankLength"] = FormatMillimeters(MeasurementDistance(correctedBottomBracket, correctedPedalSpindle));
+                calculatedValues["Wheelbase"] = FormatMillimeters(Math.Abs(MeasurementHorizontalDifference(correctedFrontAxle, correctedRearAxle)));
             }
 
             calculatedValues["LevelReference"] = levelReferencePoints.Count == 2 ? "Applied" : "Not set";
@@ -2070,9 +2073,9 @@ namespace CassetteMotionPro.Workspace
                 : 5.0;
             calculatedValues["MeasurementTolerance"] = "approximately ±" + estimatedTolerance.ToString("0", CultureInfo.InvariantCulture) + " mm; point placement and out-of-plane parts may add error";
             calculatedValues["HandlebarReference"] = GetHandlebarReferenceSummary();
-            calculatedValues["SaddleTipToGripSource"] = useTapeSaddleTipToGrip.Checked
-                ? "Tape verified (preferred report value)"
-                : "Camera estimate (use tape verification when view is angled)";
+            calculatedValues["SaddleTipToGripSource"] = tapeGripReach
+                ? "Tape saddle tip to grip (straight line), horizontal part"
+                : "Camera, horizontal saddle tip to grip trough";
 
             UpdateResultsLabel();
         }
@@ -2103,7 +2106,7 @@ namespace CassetteMotionPro.Workspace
                 : "Bike landmarks placed manually by fitter";
             AssistedLandmarkSummary += "; camera profile " + cameraProfileName + "; calibration " + calibrationVerificationStatus + "; " + tapeCheckSummary;
             AssistedLandmarkSummary += "; handlebar reference " + GetHandlebarReferenceSummary();
-            AssistedLandmarkSummary += "; saddle-to-hood source " + GetCalculatedValue("SaddleTipToGripSource");
+            AssistedLandmarkSummary += "; grip-reach source " + GetCalculatedValue("SaddleTipToGripSource");
             AnnotatedImagePath = SaveAnnotatedLandmarkImage(side);
             DialogResult = DialogResult.OK;
             Close();
@@ -2210,20 +2213,20 @@ namespace CassetteMotionPro.Workspace
                 return "Click the exact center of the bottom bracket/crank spindle.";
 
             if (index == 1)
-                return "Click the top of the saddle where saddle height is measured.";
+                return "Click the centre of the saddle: the middle of its top surface, halfway between nose and tail (Retül's centre of the saddle profile).";
 
             if (index == 2)
                 return "Click the front tip/nose of the saddle. Behind BB will calculate as negative.";
 
             if (index == 3)
-                return "Click the TOP of the rubber hood where the rider's palm rests—not the brake lever blade. If the camera is angled, use the optional tape value.";
+                return "Click the trough of the grip: the lowest point of the hood's top surface, where the hand sits (Retül's grip point), not the brake lever blade.";
 
             if (index == 4)
                 return "Click the center of the pedal spindle to calculate crank length.";
 
             if (index == 5)
                 return handlebarReferenceMode.SelectedIndex == 0
-                    ? "Click the handlebar clamp center for bar X/Y, reach, and drop."
+                    ? "Click the centre of the bar at the stem clamp, for handlebar stack/reach, reach, drop and bar reach."
                     : handlebarReferenceMode.SelectedIndex == 1
                         ? "Click the rear edge of the round bar at the clamp. The entered diameter shifts this point forward to calculate center."
                         : "Click the front edge of the round bar at the clamp. The entered diameter shifts this point rearward to calculate center.";
@@ -2366,20 +2369,9 @@ namespace CassetteMotionPro.Workspace
         private void UpdateResultsLabel()
         {
             resultsLabel.Text =
-                "Calculated metrics:\n" +
+                "Calculated metrics (Retül definitions):\n" +
                 "Mode: " + GetCalculatedValue("LandmarkMode") + "\n" +
-                "Saddle height: " + GetCalculatedValue("SaddleHeight") + "\n" +
-                "Saddle-height source: " + GetCalculatedValue("SaddleHeightSource") + "\n" +
-                "Saddle setback: " + GetCalculatedValue("SaddleSetback") + "\n" +
-                "Saddle tip to grip (straight line): " + GetCalculatedValue("SaddleTipToGripReach") + "\n" +
-                "Saddle-to-hood source: " + GetCalculatedValue("SaddleTipToGripSource") + "\n" +
-                "Handlebar X: " + GetCalculatedValue("HandlebarX") + "\n" +
-                "Handlebar Y: " + GetCalculatedValue("HandlebarY") + "\n" +
-                "Handlebar coordinate source: " + GetCalculatedValue("HandlebarCoordinateSource") + "\n" +
-                "Crank length: " + GetCalculatedValue("CrankLength") + "\n" +
-                "Handlebar reach: " + GetCalculatedValue("HandlebarReach") + "\n" +
-                "Handlebar drop: " + GetCalculatedValue("HandlebarDrop") + "\n" +
-                "Wheelbase: " + GetCalculatedValue("Wheelbase") + "\n" +
+                RetulMetricLines() +
                 "Level reference: " + GetCalculatedValue("LevelReference") + "\n" +
                 "Camera setup: " + GetCalculatedValue("CameraSetup") + "\n" +
                 "Calibration: " + GetCalculatedValue("CalibrationReference") + " · " + GetCalculatedValue("CalibrationVerification") + "\n" +
@@ -2389,21 +2381,32 @@ namespace CassetteMotionPro.Workspace
                 "Setback convention: " + GetCalculatedValue("SaddleSetbackConvention");
         }
 
+        private string RetulMetricLines()
+        {
+            return
+                "Saddle height (BB to saddle centre): " + GetCalculatedValue("SaddleHeight") + "\n" +
+                "Saddle-height source: " + GetCalculatedValue("SaddleHeightSource") + "\n" +
+                "Saddle setback (BB to saddle tip): " + GetCalculatedValue("SaddleSetback") + "\n" +
+                "Eff. seat tube angle: " + GetCalculatedValue("EffSeatTubeAngle") + "\n" +
+                "Grip reach (saddle tip to grip, horizontal): " + GetCalculatedValue("SaddleTipToGripReach") + "\n" +
+                "Grip-reach source: " + GetCalculatedValue("SaddleTipToGripSource") + "\n" +
+                "Grip drop (saddle centre to grip): " + GetCalculatedValue("GripDrop") + "\n" +
+                "BB to grip reach: " + GetCalculatedValue("HandlebarX") + "\n" +
+                "BB to grip stack: " + GetCalculatedValue("HandlebarY") + "\n" +
+                "Grip and bar source: " + GetCalculatedValue("HandlebarCoordinateSource") + "\n" +
+                "Handlebar reach (saddle tip to bar top): " + GetCalculatedValue("HandlebarReach") + "\n" +
+                "Handlebar drop (saddle centre to bar top): " + GetCalculatedValue("HandlebarDrop") + "\n" +
+                "Handlebar stack / reach (BB to bar centre): " + GetCalculatedValue("HandlebarStack") + " / " + GetCalculatedValue("HandlebarStackReach") + "\n" +
+                "Bar reach (bar centre to grip): " + GetCalculatedValue("BarReach") + "\n" +
+                "Crank length: " + GetCalculatedValue("CrankLength") + "\n" +
+                "Wheelbase: " + GetCalculatedValue("Wheelbase") + "\n";
+        }
+
         private string BuildMetricsPreview()
         {
             return
-                "Saddle height: " + GetCalculatedValue("SaddleHeight") + "\n" +
-                "Saddle-height source: " + GetCalculatedValue("SaddleHeightSource") + "\n" +
-                "Saddle setback: " + GetCalculatedValue("SaddleSetback") + "\n" +
-                "Saddle tip to grip (straight line): " + GetCalculatedValue("SaddleTipToGripReach") + "\n" +
-                "Saddle-to-hood source: " + GetCalculatedValue("SaddleTipToGripSource") + "\n" +
-                "Handlebar X: " + GetCalculatedValue("HandlebarX") + "\n" +
-                "Handlebar Y: " + GetCalculatedValue("HandlebarY") + "\n\n" +
-                "Handlebar coordinate source: " + GetCalculatedValue("HandlebarCoordinateSource") + "\n\n" +
-                "Crank length: " + GetCalculatedValue("CrankLength") + "\n" +
-                "Handlebar reach: " + GetCalculatedValue("HandlebarReach") + "\n" +
-                "Handlebar drop: " + GetCalculatedValue("HandlebarDrop") + "\n" +
-                "Wheelbase: " + GetCalculatedValue("Wheelbase") + "\n\n" +
+                "Retül definitions\n" +
+                RetulMetricLines() + "\n" +
                 "Landmark mode: " + GetCalculatedValue("LandmarkMode") + "\n" +
                 "Level reference: " + GetCalculatedValue("LevelReference") + "\n" +
                 "Camera setup: " + GetCalculatedValue("CameraSetup") + "\n" +
@@ -3213,6 +3216,30 @@ namespace CassetteMotionPro.Workspace
             double dx = (first.X - second.X) * GetHorizontalScale();
             double dy = (first.Y - second.Y) * GetVerticalScale();
             return Math.Sqrt((dx * dx) + (dy * dy));
+        }
+
+        // Bike measurements follow Retül's definitions (grip trough, horizontal grip reach, drops negative below the saddle).
+        public const string RetulMeasurementStandard = FitSessionRecord.RetulMeasurementStandard;
+
+        private static string FormatDegrees(double value)
+        {
+            return value.ToString("0.0", CultureInfo.InvariantCulture) + "°";
+        }
+
+        // A point as (forward, up) millimetres from the BB. Returns true when the wheelbase scale was used, false for the
+        // calibrated-image fallback (which uses the corrected point given).
+        private bool LocateFromBottomBracket(PointF bottomBracketRaw, PointF pointRaw, PointF correctedBottomBracket, PointF correctedPoint, bool useWheelbase, out double forward, out double up)
+        {
+            double dx, dy;
+            if (useWheelbase && TryWheelbaseScaledDifference(pointRaw, bottomBracketRaw, out dx, out dy))
+            {
+                forward = dx;
+                up = -dy;
+                return true;
+            }
+            forward = MeasurementHorizontalDifference(correctedPoint, correctedBottomBracket);
+            up = MeasurementVerticalDifference(correctedBottomBracket, correctedPoint);
+            return false;
         }
 
         private static string FormatMillimeters(double value)

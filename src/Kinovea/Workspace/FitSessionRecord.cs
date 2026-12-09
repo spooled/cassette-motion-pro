@@ -99,6 +99,26 @@ namespace CassetteMotionPro.Workspace
         public string HandlebarReachAfter { get; set; }
         public string HandlebarDropBefore { get; set; }
         public string HandlebarDropAfter { get; set; }
+        // Retül-standard measurements (1.42.0)
+        public string GripDropBefore { get; set; }
+        public string GripDropAfter { get; set; }
+        public string HandlebarStackBefore { get; set; }
+        public string HandlebarStackAfter { get; set; }
+        public string HandlebarStackReachBefore { get; set; }
+        public string HandlebarStackReachAfter { get; set; }
+        public string BarReachBefore { get; set; }
+        public string BarReachAfter { get; set; }
+        public string EffSeatTubeAngleBefore { get; set; }
+        public string EffSeatTubeAngleAfter { get; set; }
+        public string FrameStackBefore { get; set; }
+        public string FrameStackAfter { get; set; }
+        public string FrameReachBefore { get; set; }
+        public string FrameReachAfter { get; set; }
+        // Which definitions the bike measurements were taken with: "Retül definitions" from 1.42.0; empty = the older
+        // ones (hood top, straight-line saddle tip to hood, Handlebar X/Y to the bar centre in advanced mode).
+        public const string RetulMeasurementStandard = "Retül definitions";
+        public string BikeMeasurementStandardBefore { get; set; }
+        public string BikeMeasurementStandardAfter { get; set; }
         public string SaddleTipToGripReachBefore { get; set; }
         public string SaddleTipToGripReachAfter { get; set; }
         public string HandlebarXBefore { get; set; }

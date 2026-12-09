@@ -304,6 +304,13 @@ try {
   $rise = (760 - 724.06) * [math]::Sin(73.5 * [math]::PI / 180)
   if ([math]::Abs(($knownResult.SaddleToHandDrop - $road.SaddleToHandDrop) - $rise) -gt 0.01) { throw 'The saddle-to-hands drop did not use the entered saddle height.' }
   if ($road.SaddleHeightEntered) { throw 'The formula saddle height was reported as entered.' }
+  # Retül-style outputs: grip reach/drop, saddle setback (tip 120 mm ahead of the saddle centre), handlebar stack/reach.
+  $expectedSetback = -724.06 * [math]::Cos(73.5 * [math]::PI / 180) + 120
+  if ([math]::Abs($road.SaddleSetback - $expectedSetback) -gt 0.01) { throw ('Saddle setback was ' + $road.SaddleSetback) }
+  if ([math]::Abs($road.GripReach - ($road.HandlebarX - $road.SaddleSetback)) -gt 0.01) { throw 'Grip reach is not saddle tip to grip.' }
+  if ([math]::Abs($road.GripDrop + $road.SaddleToHandDrop) -gt 0.01) { throw 'Grip drop does not use the Retul sign (negative below the saddle).' }
+  if ($road.BarReachToGrip -ne 110 -or [math]::Abs($road.HandlebarStack - ($road.HandlebarY - 30)) -gt 0.01 -or [math]::Abs($road.HandlebarStackReach - ($road.HandlebarX - 110)) -gt 0.01) { throw 'Handlebar stack / reach or bar reach are wrong.' }
+  if ($road.EffSeatTubeAngle -ne 73.5) { throw ('Effective seat tube angle was ' + $road.EffSeatTubeAngle) }
   # Measurements that cannot be right are refused rather than sized.
   $bad = New-Sizing 'Road' 'Endurance'; $bad.Inseam = 400
   $r = $null; $err = $null
@@ -311,7 +318,7 @@ try {
 
   [FitSessionRecoveryProbe]::Run($repository.RootPath, $session)
 
-  Write-Host 'PASS: legacy session load, current session round-trip, stable storage key, follow-up merge, restore path rebasing, measurement number parsing, level/calibration geometry, bike sizing, frames that fit, triathlon sizing, manifest backup recovery, autosave backup recovery, recovery cleanup.'
+  Write-Host 'PASS: legacy session load, current session round-trip, stable storage key, follow-up merge, restore path rebasing, measurement number parsing, level/calibration geometry, bike sizing, Retul-style sizing outputs, frames that fit, triathlon sizing, manifest backup recovery, autosave backup recovery, recovery cleanup.'
 }
 finally {
   if (Test-Path $root) { Remove-Item $root -Recurse -Force }

@@ -2295,11 +2295,11 @@ namespace CassetteMotionPro.Workspace
 
         private string BuildAssistedMeasurementAccuracySummary(out int score, out string scoreText)
         {
-            string[] keys = new string[] { "SaddleHeight", "SaddleSetback", "SaddleTipToGripReach", "HandlebarX", "HandlebarY", "HandlebarReach", "HandlebarDrop", "CrankLength", "Wheelbase", "KneeAngle", "HipAngle", "AnkleAngle", "TorsoAngle", "ShoulderAngle" };
-            string[] labels = new string[] { "Saddle height", "Saddle setback", "Saddle tip to grip", "Handlebar X", "Handlebar Y", "Handlebar reach", "Handlebar drop", "Crank length", "Wheelbase", "Knee angle", "Hip angle", "Ankle angle", "Body reach", "Back angle" };
-            double[] minimums = new double[] { 450, -180, 250, 150, -350, 200, -300, 130, 700, 90, 25, 40, 0, 5 };
-            double[] maximums = new double[] { 950, 180, 900, 900, 500, 900, 350, 220, 1300, 175, 150, 160, 120, 85 };
-            double[] maxChanges = new double[] { 60, 50, 100, 100, 100, 100, 100, 30, 100, 20, 20, 25, 30, 20 };
+            string[] keys = new string[] { "SaddleHeight", "SaddleSetback", "EffSeatTubeAngle", "SaddleTipToGripReach", "GripDrop", "HandlebarX", "HandlebarY", "HandlebarReach", "HandlebarDrop", "HandlebarStack", "HandlebarStackReach", "BarReach", "FrameStack", "FrameReach", "CrankLength", "Wheelbase", "KneeAngle", "HipAngle", "AnkleAngle", "TorsoAngle", "ShoulderAngle" };
+            string[] labels = new string[] { "Saddle height", "Saddle setback", "Eff. seat tube angle", "Grip reach", "Grip drop", "BB to grip reach", "BB to grip stack", "Handlebar reach", "Handlebar drop", "Handlebar stack", "Handlebar reach (BB)", "Bar reach", "Frame stack", "Frame reach", "Crank length", "Wheelbase", "Knee angle", "Hip angle", "Ankle angle", "Body reach", "Back angle" };
+            double[] minimums = new double[] { 450, -180, 65, 250, -250, 150, 400, 200, -300, 450, 300, 20, 450, 330, 130, 700, 90, 25, 40, 0, 5 };
+            double[] maximums = new double[] { 950, 180, 85, 900, 150, 900, 950, 900, 350, 950, 650, 160, 700, 500, 220, 1300, 175, 150, 160, 120, 85 };
+            double[] maxChanges = new double[] { 60, 50, 5, 100, 80, 100, 100, 100, 100, 80, 80, 40, 60, 40, 30, 100, 20, 20, 25, 30, 20 };
 
             int warnings = 0;
             int complete = 0;
@@ -3797,9 +3797,9 @@ namespace CassetteMotionPro.Workspace
 
             AddHistoryMetric("Saddle height", previous.SaddleHeightAfter, GetMeasurementText("SaddleHeightBefore"), GetMeasurementText("SaddleHeightAfter"), "mm");
             AddHistoryMetric("Saddle setback", previous.SaddleSetbackAfter, GetMeasurementText("SaddleSetbackBefore"), GetMeasurementText("SaddleSetbackAfter"), "mm");
-            AddHistoryMetric("Saddle tip to grip", previous.SaddleTipToGripReachAfter, GetMeasurementText("SaddleTipToGripReachBefore"), GetMeasurementText("SaddleTipToGripReachAfter"), "mm");
-            AddHistoryMetric("Handlebar X", previous.HandlebarXAfter, GetMeasurementText("HandlebarXBefore"), GetMeasurementText("HandlebarXAfter"), "mm");
-            AddHistoryMetric("Handlebar Y", previous.HandlebarYAfter, GetMeasurementText("HandlebarYBefore"), GetMeasurementText("HandlebarYAfter"), "mm");
+            AddHistoryMetric("Grip reach", previous.SaddleTipToGripReachAfter, GetMeasurementText("SaddleTipToGripReachBefore"), GetMeasurementText("SaddleTipToGripReachAfter"), "mm");
+            AddHistoryMetric("BB to grip reach", previous.HandlebarXAfter, GetMeasurementText("HandlebarXBefore"), GetMeasurementText("HandlebarXAfter"), "mm");
+            AddHistoryMetric("BB to grip stack", previous.HandlebarYAfter, GetMeasurementText("HandlebarYBefore"), GetMeasurementText("HandlebarYAfter"), "mm");
             AddHistoryMetric("Knee angle", previous.KneeAngleAfter, GetMeasurementText("KneeAngleBefore"), GetMeasurementText("KneeAngleAfter"), "°");
             AddHistoryMetric("Hip angle", previous.HipAngleAfter, GetMeasurementText("HipAngleBefore"), GetMeasurementText("HipAngleAfter"), "°");
             AddHistoryMetric("Ankle angle", previous.AnkleAngleAfter, GetMeasurementText("AnkleAngleBefore"), GetMeasurementText("AnkleAngleAfter"), "°");
@@ -3974,6 +3974,8 @@ namespace CassetteMotionPro.Workspace
             repeat.Title = "Repeat Fit - " + DateTime.Today.ToString("MMM d, yyyy");
             repeat.Status = "Assessment";
             repeat.RepeatFitSourceSessionId = source.Id;
+            repeat.BikeMeasurementStandardBefore = FitSessionRecord.RetulMeasurementStandard;
+            repeat.BikeMeasurementStandardAfter = FitSessionRecord.RetulMeasurementStandard;
             repeat.RepeatFitSourceTitle = source.DisplayName;
             repeat.RepeatFitSourceDate = source.SessionDate;
             repeat.FitTemplateName = source.FitTemplateName;
@@ -5186,13 +5188,21 @@ namespace CassetteMotionPro.Workspace
             table.SetColumnSpan(reviewActions, 5);
 
             AddBikeMetricHeader(table);
-            AddBikeMetricRow(table, "Saddle height", "Use Distance: BB center → saddle top along the seat tube / saddle-height line.", "SaddleHeight");
-            AddBikeMetricRow(table, "Saddle setback", "BB vertical line → saddle nose, measured horizontally.", "SaddleSetback");
-            AddBikeMetricRow(table, "Saddle tip to hood reach", "Straight-line saddle tip → top of rubber hood where the rider's palm rests. Use a tape value when the camera is angled.", "SaddleTipToGripReach");
-            AddBikeMetricRow(table, "Handlebar X", "BB center → handlebar/hood contact point, horizontal coordinate.", "HandlebarX");
-            AddBikeMetricRow(table, "Handlebar Y", "BB center → handlebar/hood contact point, vertical coordinate.", "HandlebarY");
-            AddBikeMetricRow(table, "Handlebar reach", "Reference point → handlebar/hood contact point, horizontal reach.", "HandlebarReach");
-            AddBikeMetricRow(table, "Handlebar drop", "Saddle top → handlebar/hood contact point, vertical drop.", "HandlebarDrop");
+            // Retül definitions (1.42.0). The grip point is the trough of the hood: the lowest point of its top, where the hand sits.
+            AddBikeMetricRow(table, "Saddle height", "BB centre → centre of the saddle (middle of its top), along the seat tube line.", "SaddleHeight");
+            AddBikeMetricRow(table, "Saddle setback", "BB centre → saddle tip, horizontal. − = saddle tip behind the BB.", "SaddleSetback");
+            AddBikeMetricRow(table, "Eff. seat tube angle", "BB centre → centre of the saddle, angle to horizontal (°).", "EffSeatTubeAngle");
+            AddBikeMetricRow(table, "Grip reach", "Saddle tip → trough of the grip (lowest point of the hood's top), horizontal.", "SaddleTipToGripReach");
+            AddBikeMetricRow(table, "Grip drop", "Saddle centre → trough of the grip, vertical. − = grip below the saddle.", "GripDrop");
+            AddBikeMetricRow(table, "BB to grip reach", "BB centre → trough of the grip, horizontal.", "HandlebarX");
+            AddBikeMetricRow(table, "BB to grip stack", "BB centre → trough of the grip, vertical (Cassette extra, used by Bike Sizing).", "HandlebarY");
+            AddBikeMetricRow(table, "Handlebar reach", "Saddle tip → top of the bar, horizontal.", "HandlebarReach");
+            AddBikeMetricRow(table, "Handlebar drop", "Saddle centre → top of the bar, vertical. − = bar below the saddle.", "HandlebarDrop");
+            AddBikeMetricRow(table, "Handlebar stack", "BB centre → centre of the bar at the stem, vertical.", "HandlebarStack");
+            AddBikeMetricRow(table, "Handlebar reach (BB)", "BB centre → centre of the bar at the stem, horizontal.", "HandlebarStackReach");
+            AddBikeMetricRow(table, "Bar reach", "Centre of the bar → trough of the grip, horizontal.", "BarReach");
+            AddBikeMetricRow(table, "Frame stack", "BB centre → centre of the top of the head tube, vertical (frame maker's geometry chart).", "FrameStack");
+            AddBikeMetricRow(table, "Frame reach", "BB centre → centre of the top of the head tube, horizontal (frame maker's geometry chart).", "FrameReach");
             AddBikeMetricRow(table, "Crank length", "Crank center → pedal spindle.", "CrankLength");
             AddBikeMetricRow(table, "Wheelbase", "Rear axle center → front axle center, measured horizontally.", "Wheelbase");
             AddBikeMetricRow(table, "Cleat position", "Shoe/cleat reference point → cleat center.", "CleatPosition");
@@ -6754,6 +6764,7 @@ namespace CassetteMotionPro.Workspace
             "HandlebarYBefore", "HandlebarYAfter", "CleatPositionBefore", "CleatPositionAfter",
             "CrankLengthBefore", "CrankLengthAfter", "HandlebarReachBefore", "HandlebarReachAfter",
             "HandlebarDropBefore", "HandlebarDropAfter", "WheelbaseBefore", "WheelbaseAfter",
+            "GripDropBefore", "GripDropAfter", "HandlebarStackBefore", "HandlebarStackAfter", "HandlebarStackReachBefore", "HandlebarStackReachAfter", "BarReachBefore", "BarReachAfter", "EffSeatTubeAngleBefore", "EffSeatTubeAngleAfter", "FrameStackBefore", "FrameStackAfter", "FrameReachBefore", "FrameReachAfter", "BikeMeasurementStandardBefore", "BikeMeasurementStandardAfter",
             "KneeAngleBefore", "KneeAngleAfter", "HipAngleBefore", "HipAngleAfter",
             "AnkleAngleBefore", "AnkleAngleAfter", "TorsoAngleBefore", "TorsoAngleAfter",
             "ShoulderAngleBefore", "ShoulderAngleAfter",
@@ -7125,8 +7136,8 @@ namespace CassetteMotionPro.Workspace
             if (combinedMeasurementReview == null || combinedMeasurementReviewStatus == null)
                 return;
 
-            string[] bikeKeys = new string[] { "SaddleHeight", "SaddleSetback", "SaddleTipToGripReach", "HandlebarX", "HandlebarY", "HandlebarReach", "HandlebarDrop", "CrankLength", "Wheelbase", "CleatPosition" };
-            string[] bikeLabels = new string[] { "Saddle height", "Saddle setback", "Saddle tip to grip", "Handlebar X", "Handlebar Y", "Handlebar reach", "Handlebar drop", "Crank length", "Wheelbase", "Cleat position" };
+            string[] bikeKeys = new string[] { "SaddleHeight", "SaddleSetback", "EffSeatTubeAngle", "SaddleTipToGripReach", "GripDrop", "HandlebarX", "HandlebarY", "HandlebarReach", "HandlebarDrop", "HandlebarStack", "HandlebarStackReach", "BarReach", "FrameStack", "FrameReach", "CrankLength", "Wheelbase", "CleatPosition" };
+            string[] bikeLabels = new string[] { "Saddle height", "Saddle setback", "Eff. seat tube angle", "Grip reach", "Grip drop", "BB to grip reach", "BB to grip stack", "Handlebar reach", "Handlebar drop", "Handlebar stack", "Handlebar reach (BB)", "Bar reach", "Frame stack", "Frame reach", "Crank length", "Wheelbase", "Cleat position" };
             string[] riderKeys = new string[] { "KneeAngle", "HipAngle", "AnkleAngle", "TorsoAngle", "ShoulderAngle" };
             string[] riderLabels = new string[] { "Knee angle", "Hip angle", "Ankle angle", "Body reach", "Back angle" };
 
@@ -7237,9 +7248,10 @@ namespace CassetteMotionPro.Workspace
 
             AddMeasurementReviewCard("Saddle height", "SaddleHeight", "mm", true, 500, 900, 60, "Bike Metrics");
             AddMeasurementReviewCard("Saddle setback", "SaddleSetback", "mm", true, -120, 60, 50, "Bike Metrics");
-            AddMeasurementReviewCard("Saddle to grip", "SaddleTipToGripReach", "mm", true, 350, 750, 80, "Bike Metrics");
-            AddMeasurementReviewCard("Handlebar X", "HandlebarX", "mm", true, 300, 700, 80, "Bike Metrics");
-            AddMeasurementReviewCard("Handlebar Y", "HandlebarY", "mm", true, 400, 950, 80, "Bike Metrics");
+            AddMeasurementReviewCard("Grip reach", "SaddleTipToGripReach", "mm", true, 350, 800, 80, "Bike Metrics");
+            AddMeasurementReviewCard("Grip drop", "GripDrop", "mm", false, -250, 150, 80, "Bike Metrics");
+            AddMeasurementReviewCard("BB to grip reach", "HandlebarX", "mm", true, 300, 700, 80, "Bike Metrics");
+            AddMeasurementReviewCard("BB to grip stack", "HandlebarY", "mm", true, 400, 950, 80, "Bike Metrics");
             AddMeasurementReviewCard("Handlebar reach", "HandlebarReach", "mm", false, -500, 800, 100, "Bike Metrics");
             AddMeasurementReviewCard("Handlebar drop", "HandlebarDrop", "mm", false, -300, 300, 100, "Bike Metrics");
             AddMeasurementReviewCard("Crank length", "CrankLength", "mm", false, 140, 200, 25, "Bike Metrics");
@@ -8558,6 +8570,9 @@ namespace CassetteMotionPro.Workspace
             session.SessionDate = DateTime.Today;
             session.Title = "Bike Fit - " + DateTime.Today.ToString("MMM d, yyyy");
             session.Status = "Assessment";
+            // New sessions measure with Retül's definitions, whether by guided capture or typed in.
+            session.BikeMeasurementStandardBefore = FitSessionRecord.RetulMeasurementStandard;
+            session.BikeMeasurementStandardAfter = FitSessionRecord.RetulMeasurementStandard;
             LoadSession(session);
             txtTitle.Focus();
             txtTitle.SelectAll();
@@ -8617,6 +8632,20 @@ namespace CassetteMotionPro.Workspace
                 SetMeasurement("HandlebarReachAfter", session.HandlebarReachAfter);
                 SetMeasurement("HandlebarDropBefore", session.HandlebarDropBefore);
                 SetMeasurement("HandlebarDropAfter", session.HandlebarDropAfter);
+                SetMeasurement("GripDropBefore", session.GripDropBefore);
+                SetMeasurement("GripDropAfter", session.GripDropAfter);
+                SetMeasurement("HandlebarStackBefore", session.HandlebarStackBefore);
+                SetMeasurement("HandlebarStackAfter", session.HandlebarStackAfter);
+                SetMeasurement("HandlebarStackReachBefore", session.HandlebarStackReachBefore);
+                SetMeasurement("HandlebarStackReachAfter", session.HandlebarStackReachAfter);
+                SetMeasurement("BarReachBefore", session.BarReachBefore);
+                SetMeasurement("BarReachAfter", session.BarReachAfter);
+                SetMeasurement("EffSeatTubeAngleBefore", session.EffSeatTubeAngleBefore);
+                SetMeasurement("EffSeatTubeAngleAfter", session.EffSeatTubeAngleAfter);
+                SetMeasurement("FrameStackBefore", session.FrameStackBefore);
+                SetMeasurement("FrameStackAfter", session.FrameStackAfter);
+                SetMeasurement("FrameReachBefore", session.FrameReachBefore);
+                SetMeasurement("FrameReachAfter", session.FrameReachAfter);
                 SetMeasurement("SaddleTipToGripReachBefore", session.SaddleTipToGripReachBefore);
                 SetMeasurement("SaddleTipToGripReachAfter", session.SaddleTipToGripReachAfter);
                 SetMeasurement("HandlebarXBefore", session.HandlebarXBefore);
@@ -8705,15 +8734,15 @@ namespace CassetteMotionPro.Workspace
 
             ReviewRequiredMetric(issues, "Saddle height", "SaddleHeight", "Use Guided Capture or Distance from BB center to saddle top. Confirm the value is entered in mm.");
             ReviewRequiredMetric(issues, "Saddle setback", "SaddleSetback", "Use horizontal distance from BB vertical line to saddle tip. Negative is OK when the saddle tip is behind the BB.");
-            ReviewRequiredMetric(issues, "Saddle tip to grip reach", "SaddleTipToGripReach", "Use the straight-line distance from saddle tip to grip/hood contact point.");
-            ReviewRequiredMetric(issues, "Handlebar X", "HandlebarX", "Use horizontal distance from BB center to grip/hood contact point.");
-            ReviewRequiredMetric(issues, "Handlebar Y", "HandlebarY", "Use vertical distance from BB center to grip/hood contact point. Recheck image level/calibration if this looks strange.");
+            ReviewRequiredMetric(issues, "Grip reach", "SaddleTipToGripReach", "Use the horizontal distance from the saddle tip to the trough of the grip.");
+            ReviewRequiredMetric(issues, "BB to grip reach", "HandlebarX", "Use the horizontal distance from the BB centre to the trough of the grip.");
+            ReviewRequiredMetric(issues, "BB to grip stack", "HandlebarY", "Use the vertical distance from the BB centre to the trough of the grip. Recheck image level/calibration if this looks strange.");
 
             ReviewMetricRangeBothSides(warnings, "Saddle height", "SaddleHeight", 500, 900, "mm", "Recheck calibration and the BB → saddle top points.");
             ReviewMetricRangeBothSides(warnings, "Saddle setback", "SaddleSetback", -120, 60, "mm", "Behind BB should be negative; check the sign and saddle-tip point.");
-            ReviewMetricRangeBothSides(warnings, "Saddle tip to grip reach", "SaddleTipToGripReach", 350, 750, "mm", "Confirm saddle tip and actual grip/hood contact point.");
-            ReviewMetricRangeBothSides(warnings, "Handlebar X", "HandlebarX", 300, 700, "mm", "Confirm horizontal distance from BB to the grip/hood point.");
-            ReviewMetricRangeBothSides(warnings, "Handlebar Y", "HandlebarY", 400, 950, "mm", "Confirm image level and vertical direction.");
+            ReviewMetricRangeBothSides(warnings, "Grip reach", "SaddleTipToGripReach", 350, 800, "mm", "Confirm the saddle tip and the trough of the grip.");
+            ReviewMetricRangeBothSides(warnings, "BB to grip reach", "HandlebarX", 300, 700, "mm", "Confirm the horizontal distance from the BB to the trough of the grip.");
+            ReviewMetricRangeBothSides(warnings, "BB to grip stack", "HandlebarY", 400, 950, "mm", "Confirm image level and vertical direction.");
 
             ReviewMetricRangeBothSides(warnings, "Knee angle", "KneeAngle", 90, 175, "degrees", "Confirm hip, knee, and ankle landmarks and use the intended crank position.");
             ReviewMetricRangeBothSides(warnings, "Hip angle", "HipAngle", 25, 150, "degrees", "Confirm shoulder, hip, and knee landmarks.");
@@ -9391,6 +9420,20 @@ namespace CassetteMotionPro.Workspace
             currentSession.HandlebarReachAfter = measurementBoxes["HandlebarReachAfter"].Text.Trim();
             currentSession.HandlebarDropBefore = measurementBoxes["HandlebarDropBefore"].Text.Trim();
             currentSession.HandlebarDropAfter = measurementBoxes["HandlebarDropAfter"].Text.Trim();
+            currentSession.GripDropBefore = measurementBoxes["GripDropBefore"].Text.Trim();
+            currentSession.GripDropAfter = measurementBoxes["GripDropAfter"].Text.Trim();
+            currentSession.HandlebarStackBefore = measurementBoxes["HandlebarStackBefore"].Text.Trim();
+            currentSession.HandlebarStackAfter = measurementBoxes["HandlebarStackAfter"].Text.Trim();
+            currentSession.HandlebarStackReachBefore = measurementBoxes["HandlebarStackReachBefore"].Text.Trim();
+            currentSession.HandlebarStackReachAfter = measurementBoxes["HandlebarStackReachAfter"].Text.Trim();
+            currentSession.BarReachBefore = measurementBoxes["BarReachBefore"].Text.Trim();
+            currentSession.BarReachAfter = measurementBoxes["BarReachAfter"].Text.Trim();
+            currentSession.EffSeatTubeAngleBefore = measurementBoxes["EffSeatTubeAngleBefore"].Text.Trim();
+            currentSession.EffSeatTubeAngleAfter = measurementBoxes["EffSeatTubeAngleAfter"].Text.Trim();
+            currentSession.FrameStackBefore = measurementBoxes["FrameStackBefore"].Text.Trim();
+            currentSession.FrameStackAfter = measurementBoxes["FrameStackAfter"].Text.Trim();
+            currentSession.FrameReachBefore = measurementBoxes["FrameReachBefore"].Text.Trim();
+            currentSession.FrameReachAfter = measurementBoxes["FrameReachAfter"].Text.Trim();
             currentSession.SaddleTipToGripReachBefore = measurementBoxes["SaddleTipToGripReachBefore"].Text.Trim();
             currentSession.SaddleTipToGripReachAfter = measurementBoxes["SaddleTipToGripReachAfter"].Text.Trim();
             currentSession.HandlebarXBefore = measurementBoxes["HandlebarXBefore"].Text.Trim();
@@ -9753,6 +9796,7 @@ namespace CassetteMotionPro.Workspace
                 currentSession.BikeMetricsLevelReferenceBefore = form.LevelReferenceStatus;
                 currentSession.BikeMetricsSetbackConventionBefore = form.SaddleSetbackConvention;
                 currentSession.BikeMetricsCameraSetupBefore = form.CameraSetupStatus;
+                currentSession.BikeMeasurementStandardBefore = FitSessionRecord.RetulMeasurementStandard;
                 currentSession.AssistedBikeLandmarksBeforeSummary = form.AssistedLandmarkSummary;
                 currentSession.AssistedBikeLandmarksBeforeEvidencePath = form.AnnotatedImagePath;
                 return;
@@ -9762,6 +9806,7 @@ namespace CassetteMotionPro.Workspace
             currentSession.BikeMetricsLevelReferenceAfter = form.LevelReferenceStatus;
             currentSession.BikeMetricsSetbackConventionAfter = form.SaddleSetbackConvention;
             currentSession.BikeMetricsCameraSetupAfter = form.CameraSetupStatus;
+            currentSession.BikeMeasurementStandardAfter = FitSessionRecord.RetulMeasurementStandard;
             currentSession.AssistedBikeLandmarksAfterSummary = form.AssistedLandmarkSummary;
             currentSession.AssistedBikeLandmarksAfterEvidencePath = form.AnnotatedImagePath;
         }
@@ -9771,12 +9816,20 @@ namespace CassetteMotionPro.Workspace
             if (string.Equals(metricKey, "SaddleSetback", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(metricKey, "SaddleTipToGripReach", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(metricKey, "HandlebarX", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "HandlebarReach", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "HandlebarStackReach", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "BarReach", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "FrameReach", StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(metricKey, "Wheelbase", StringComparison.OrdinalIgnoreCase))
             {
                 return ImageMeasurementAssistantForm.DefaultMeasurementAxis.Horizontal;
             }
 
-            if (string.Equals(metricKey, "HandlebarY", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(metricKey, "HandlebarY", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "GripDrop", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "HandlebarDrop", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "HandlebarStack", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(metricKey, "FrameStack", StringComparison.OrdinalIgnoreCase))
                 return ImageMeasurementAssistantForm.DefaultMeasurementAxis.Vertical;
 
             return ImageMeasurementAssistantForm.DefaultMeasurementAxis.Free;

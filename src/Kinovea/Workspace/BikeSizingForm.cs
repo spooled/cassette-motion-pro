@@ -345,23 +345,31 @@ namespace CassetteMotionPro.Workspace
             }
 
             bool dropBar = input.BikeType != "Mountain" && !r.AeroPads;
-            string hands = r.AeroPads ? "centre of the elbow pad (top surface)" : dropBar ? "hood contact point (top of the hood, under the palm)" : "grip centre";
-            string xName = r.AeroPads ? "Pad reach (X)      " : "Handlebar X        ";
-            string yName = r.AeroPads ? "Pad stack (Y)      " : "Handlebar Y        ";
+            string hands = r.AeroPads ? "centre of the elbow pad (top surface)" : dropBar ? "trough of the hood (Retül grip point)" : "grip centre";
+            string xName = r.AeroPads ? "Pad reach (X)      " : "BB to grip reach   ";
+            string yName = r.AeroPads ? "Pad stack (Y)      " : "BB to grip stack   ";
             text.AppendLine("BIKE SIZING ESTIMATE — " + input.BikeType + ", " + input.Style.ToLowerInvariant() + ", " + input.Flexibility.ToLowerInvariant() + " flexibility");
             text.AppendLine();
             if (r.SaddleHeightEntered)
                 text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   entered (the inseam formula would give " + Math.Round(r.FormulaSaddleHeight).ToString("0") + " mm)");
             else
-                text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   BB centre to saddle top along the seat tube (from the inseam)");
+                text.AppendLine("Saddle height      " + Mm(r.SaddleHeight) + "   BB centre to saddle centre (from the inseam)");
+            text.AppendLine("Saddle setback     " + Mm(r.SaddleSetback) + "   BB to saddle tip, − = behind (tip taken " + BikeSizing.SaddleTipAheadOfCentre.ToString("0") + " mm ahead of the saddle centre)");
+            text.AppendLine("Eff. seat angle    " + r.EffSeatTubeAngle.ToString("0.0", CultureInfo.CurrentCulture).PadLeft(6) + " °   BB to saddle centre");
             text.AppendLine();
-            text.AppendLine((r.AeroPads ? "PADS — " : "HANDS — ") + hands + ", measured from the BB centre");
+            text.AppendLine((r.AeroPads ? "PADS — " : "GRIP — ") + hands + ", measured from the BB centre (Retül definitions)");
             text.AppendLine(xName + Mm(r.HandlebarX) + "   range " + Range(r.HandlebarXMin, r.HandlebarXMax));
             text.AppendLine(yName + Mm(r.HandlebarY) + "   range " + Range(r.HandlebarYMin, r.HandlebarYMax));
             if (r.AeroPads)
                 text.AppendLine("Saddle to pads     " + Mm(r.SaddleToHandDrop) + (r.SaddleToHandDrop >= 0 ? "   drop (pads below saddle)" : "   rise (pads above saddle)"));
             else
-                text.AppendLine("Saddle to hands    " + Mm(r.SaddleToHandDrop) + (r.SaddleToHandDrop >= 0 ? "   drop (hands below saddle)" : "   rise (hands above saddle)"));
+            {
+                text.AppendLine("Grip reach         " + Mm(r.GripReach) + "   saddle tip to grip, horizontal");
+                text.AppendLine("Grip drop          " + Mm(r.GripDrop) + "   saddle centre to grip, − = grip below the saddle");
+                text.AppendLine("Handlebar stack    " + Mm(r.HandlebarStack) + "   BB to bar centre, vertical");
+                text.AppendLine("Handlebar reach    " + Mm(r.HandlebarStackReach) + "   BB to bar centre, horizontal");
+                text.AppendLine("Bar reach          " + Mm(r.BarReachToGrip) + "   bar centre to grip, horizontal");
+            }
             text.AppendLine();
             text.AppendLine("FRAME TO LOOK FOR");
             text.AppendLine("Stack              " + Mm(r.FrameStack) + "   range " + Range(r.FrameStackMin, r.FrameStackMax));
@@ -382,8 +390,8 @@ namespace CassetteMotionPro.Workspace
             {
                 text.AppendLine();
                 text.AppendLine("COMPARED WITH THE " + measuredLabel.ToUpperInvariant() + " BIKE MEASUREMENTS");
-                if (hasX) text.AppendLine("Handlebar X        " + Mm(currentX) + "   " + Difference(r.HandlebarX - currentX, r.HandlebarXMin - currentX, r.HandlebarXMax - currentX, "further forward", "further back"));
-                if (hasY) text.AppendLine("Handlebar Y        " + Mm(currentY) + "   " + Difference(r.HandlebarY - currentY, r.HandlebarYMin - currentY, r.HandlebarYMax - currentY, "higher", "lower"));
+                if (hasX) text.AppendLine("BB to grip reach   " + Mm(currentX) + "   " + Difference(r.HandlebarX - currentX, r.HandlebarXMin - currentX, r.HandlebarXMax - currentX, "further forward", "further back"));
+                if (hasY) text.AppendLine("BB to grip stack   " + Mm(currentY) + "   " + Difference(r.HandlebarY - currentY, r.HandlebarYMin - currentY, r.HandlebarYMax - currentY, "higher", "lower"));
             }
 
             AppendFrames(text, r, input.BikeType);

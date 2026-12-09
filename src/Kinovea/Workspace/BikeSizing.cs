@@ -50,6 +50,14 @@ namespace CassetteMotionPro.Workspace
         public double HandlebarX, HandlebarY;
         public double HandlebarXMin, HandlebarXMax, HandlebarYMin, HandlebarYMax;
         public double SaddleToHandDrop;  // saddle top height minus hand height (positive = hands lower)
+        // Retül definitions (the hand point is the grip trough). Saddle tip assumed SaddleTipAheadOfCentre ahead of the
+        // saddle centre (a Retül report of a 190 cm rider worked out at 118 mm).
+        public double SaddleSetback;          // BB to saddle tip, horizontal, - = behind
+        public double GripReach;              // saddle tip to grip, horizontal
+        public double GripDrop;               // saddle centre to grip, vertical, - = grip below the saddle
+        public double HandlebarStack, HandlebarStackReach;  // BB to bar centre at the stem
+        public double BarReachToGrip;         // bar centre to grip, horizontal
+        public double EffSeatTubeAngle;       // BB to saddle centre, degrees
         public double FrameStack, FrameReach;
         public double FrameStackMin, FrameStackMax, FrameReachMin, FrameReachMax;
         public double BarWidth;          // 0 when shoulder width was not given or the bike uses a flat bar
@@ -67,6 +75,7 @@ namespace CassetteMotionPro.Workspace
         // Top of the head tube to the stem clamp centre along the steerer, not counting spacers: headset cover plus half the
         // stem clamp. 55 mm suits modern integrated headsets (a Retül fit of a 190 cm rider on a road frame worked out at 58).
         public const double DefaultHeadsetStack = 55.0;
+        public const double SaddleTipAheadOfCentre = 120.0;
         public const double BackSpread = 2.0, ShoulderSpread = 2.5;  // degrees either way for the ranges
         // Triathlon / TT: the pad supports the forearm just ahead of the elbow. Centre of the pad's top surface
         // relative to the elbow joint centre (forearm resting on it).
@@ -218,6 +227,14 @@ namespace CassetteMotionPro.Workspace
             r.HandlebarX = handX;
             r.HandlebarY = handY;
             r.SaddleToHandDrop = saddleY - handY;
+            double saddleCentreX = -r.SaddleHeight * Math.Cos(seat);
+            r.SaddleSetback = saddleCentreX + SaddleTipAheadOfCentre;
+            r.GripReach = handX - r.SaddleSetback;
+            r.GripDrop = handY - saddleY;
+            r.BarReachToGrip = r.BarReach + r.HandForward;
+            r.HandlebarStackReach = handX - r.BarReachToGrip;
+            r.HandlebarStack = handY - r.HandUp;
+            r.EffSeatTubeAngle = p.SeatAngle;
 
             // Range: back angle ±2° or body reach angle ±2.5°, one at a time (moving both to their extremes at once
             // spans about three frame sizes, which is too wide to choose a frame from).
