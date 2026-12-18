@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.42.1 Cassette no longer stays running in the background holding the camera
+## Current milestone: 1.42.2 Measurement calculation tested in CI
 
-1.42.1 makes sure Cassette Motion Pro really ends when its window closes. Before, a camera whose driver was slow to stop (such as the ELP AR0234) could freeze closing or leave Cassette running invisibly in the background, still holding the camera, so the camera stayed black until the computer was restarted. Stopping a camera now waits at most 5 seconds, and once the window has closed (after the fit session and window layout are saved) the process ends, which releases the camera. 1.42.0 made Retül's measurement definitions the standard for bike measurements.
+1.42.2 moves the guided-capture measurement calculation (saddle height, setback, Handlebar X / Y, grip and handlebar reach and drop, crank length, wheelbase) out of the capture window into its own file, `BikeMeasurementModel.cs`. CI now tests it on synthetic photos of a bike with known dimensions, facing right and left, with the camera rolled, for each calibration method, the near-camera correction, both bar edges, and tape values. The values on screen stay the same. Three small fixes: with the known-reference calibration and advanced landmarks, a bike facing left no longer gives a negative Handlebar X or setback; a tape vertical check that is rejected no longer reports "rescaled to the tape"; and an uncalibrated photo now says so instead of showing zeros. 1.42.1 made Cassette end when its window closes, releasing the camera.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.
