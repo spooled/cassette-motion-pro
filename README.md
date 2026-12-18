@@ -5,9 +5,9 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.42.0 Bike measurements follow Retül's definitions
+## Current milestone: 1.42.1 Cassette no longer stays running in the background holding the camera
 
-1.42.0 makes Retül's measurement definitions the standard, so Cassette Motion Pro numbers compare directly with Retül reports. The hand point is now the trough of the grip (the lowest point of the hood's top, where the hand sits) instead of the top of the hood under the palm, and the saddle point is the centre of the saddle. Bike Metrics, guided capture, the report and Bike Sizing use Retül's names: saddle height, saddle setback (− = behind the BB), effective seat tube angle, grip reach (saddle tip to grip, horizontal), grip drop (saddle centre to grip, − = below), BB to grip reach, handlebar reach and drop (to the bar top), handlebar stack and reach (BB to bar centre), bar reach (bar centre to grip) and frame stack and reach. BB to grip stack (BB to grip, vertical) is kept as a Cassette extra. In advanced guided capture the grip and the bar centre are separate points: Handlebar X / Y no longer switch to the bar centre. New sessions are marked as measured with Retül's definitions; older sessions keep their values, and their report says they were measured with the older definitions. Bike Sizing shows the same Retül set, with the saddle tip taken 120 mm ahead of the saddle centre.
+1.42.1 makes sure Cassette Motion Pro really ends when its window closes. Before, a camera whose driver was slow to stop (such as the ELP AR0234) could freeze closing or leave Cassette running invisibly in the background, still holding the camera, so the camera stayed black until the computer was restarted. Stopping a camera now waits at most 5 seconds, and once the window has closed (after the fit session and window layout are saved) the process ends, which releases the camera. 1.42.0 made Retül's measurement definitions the standard for bike measurements.
 
 Each fit session now has a permanent storage folder, so changing the session date
 no longer moves or hides its Before/After videos, report images, or captures.

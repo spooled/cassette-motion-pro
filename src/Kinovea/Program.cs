@@ -94,6 +94,44 @@ namespace Kinovea.Root
             splashForm.Close();
 
             kernel.Launch();
+            EndProcessAfterWindowClosed();
+        }
+
+        // The main window has closed and everything was saved while it closed. End the process now: a camera
+        // thread that did not stop (a stuck driver) would otherwise keep Cassette Motion Pro running in the
+        // background, holding the camera so it cannot be opened again until the computer restarts.
+        private static void EndProcessAfterWindowClosed()
+        {
+            log.Info("Main window closed; ending the process.");
+
+            // If a normal exit hangs (a finalizer stuck on the camera), kill the process after 5 s.
+            Thread killer = new Thread(delegate()
+            {
+                Thread.Sleep(5000);
+                try
+                {
+                    log.Error("Process did not exit within 5 s; killing it to release the camera.");
+                }
+                catch
+                {
+                }
+
+                Process.GetCurrentProcess().Kill();
+            });
+            killer.IsBackground = true;
+            killer.Name = "Cassette exit watchdog";
+            killer.Start();
+
+            try
+            {
+                if (mutex != null)
+                    mutex.Close();
+            }
+            catch
+            {
+            }
+
+            Environment.Exit(0);
         }
 
         private static void AppDomain_UnhandledException(object sender, UnhandledExceptionEventArgs args)
