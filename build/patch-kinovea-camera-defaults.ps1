@@ -261,3 +261,19 @@ $helpers = @'
 Edit-File $grabber `
     'private void device_NewFrameBuffer(object sender, NewFrameBufferEventArgs e)' `
     $helpers.Replace("`n", "`r`n").Replace("`r`r`n", "`r`n")
+
+# 5. Never wait forever for a camera to stop. Upstream waits for the camera thread with no time limit and then
+#    aborts and waits again, so a stuck driver (the slow ELP AR0234) froze closing and left Cassette running in
+#    the background holding the camera. Wait up to 5 s; if the thread is still stuck, log it and carry on.
+#    Program.cs then ends the process when the window closes, which releases the camera.
+$deviceHelper = Join-Path $RepoRoot "src\Kinovea.Camera.DirectShow\DeviceHelper.cs"
+if (!(Test-Path $deviceHelper)) { throw "Upstream DirectShow DeviceHelper not found: $deviceHelper" }
+Edit-File $deviceHelper `
+    'device.WaitForStop();' `
+    ('// Cassette Motion Pro: wait at most 5 s, never forever.' + "`r`n" +
+     '                int cassetteWaitMs = 0;' + "`r`n" +
+     '                while (device.IsRunning && cassetteWaitMs < 5000) { Thread.Sleep(50); cassetteWaitMs += 50; }')
+Edit-File $deviceHelper `
+    'device.Stop();' `
+    'log.ErrorFormat("Camera thread did not stop within 5 s; leaving it. Cassette Motion Pro ends the process on exit, which releases the camera.");'
+Edit-File $deviceHelper '"Aborting device thread."' '"Camera thread is stuck after the stop request."'
