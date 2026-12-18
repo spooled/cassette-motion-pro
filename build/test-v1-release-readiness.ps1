@@ -22,12 +22,9 @@ function Assert-Contains([string]$path, [string]$pattern, [string]$message) {
 Assert-True ($Version -match '^\d+\.\d+\.\d+$') "Release version must use major.minor.patch format. Received: $Version"
 $escapedVersion = [regex]::Escape($Version)
 
-Assert-Contains ".github\workflows\build.yml" "VERSION:\s*$escapedVersion(?:\s|$)" "GitHub Actions VERSION does not match $Version."
 Assert-Contains "src\Kinovea\Properties\AssemblyInfo.cs" ('AssemblyVersion\("' + $escapedVersion + '\.0"\)') "AssemblyVersion does not match $Version."
 Assert-Contains "src\Kinovea\Properties\AssemblyInfo.cs" ('AssemblyFileVersion\("' + $escapedVersion + '\.0"\)') "AssemblyFileVersion does not match $Version."
 Assert-Contains "src\Kinovea\Properties\AssemblyInfo.cs" ('AssemblyInformationalVersion\("' + $escapedVersion + '\+kinovea\.') "AssemblyInformationalVersion does not match $Version."
-Assert-Contains "src\Kinovea\Workspace\FitSessionReportGenerator.cs" ('ReportVersion\s*=\s*"' + $escapedVersion + '"') "Report generator version does not match $Version."
-Assert-Contains "src\Installer\kinovea.nsi" ('!define VERSION "' + $escapedVersion + '"') "Installer fallback version does not match $Version."
 Assert-Contains "README.md" ('Current milestone:\s*' + $escapedVersion) "README current milestone does not match $Version."
 
 Assert-True (Test-Path $OutputPath) "Release output folder was not found: $OutputPath"

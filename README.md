@@ -5,7 +5,11 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.42.2 Measurement calculation tested in CI
+## Current milestone: 1.42.3 One place for the version number
+
+1.42.3 keeps the version number in one place: `AssemblyVersion` in `src/Kinovea/Properties/AssemblyInfo.cs`. The build reads it from there for the installer, the portable ZIP and the artifact names, and the report footer and package manifest read it from the program itself. A release now changes `AssemblyInfo.cs` and this milestone paragraph, not six files. Nothing changes for the fitter. 1.42.2 moved the guided-capture measurement calculation into `BikeMeasurementModel.cs` and tested it in CI.
+
+### Previous milestone: 1.42.2 Measurement calculation tested in CI
 
 1.42.2 moves the guided-capture measurement calculation (saddle height, setback, Handlebar X / Y, grip and handlebar reach and drop, crank length, wheelbase) out of the capture window into its own file, `BikeMeasurementModel.cs`. CI now tests it on synthetic photos of a bike with known dimensions, facing right and left, with the camera rolled, for each calibration method, the near-camera correction, both bar edges, and tape values. The values on screen stay the same. Three small fixes: with the known-reference calibration and advanced landmarks, a bike facing left no longer gives a negative Handlebar X or setback; a tape vertical check that is rejected no longer reports "rescaled to the tape"; and an uncalibrated photo now says so instead of showing zeros. 1.42.1 made Cassette end when its window closes, releasing the camera.
 

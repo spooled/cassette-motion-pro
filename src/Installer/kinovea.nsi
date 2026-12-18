@@ -5,8 +5,9 @@
 !verbose 4
 !include "MUI2.nsh"
 
+; CI passes /DVERSION= from AssemblyVersion in src\Kinovea\Properties\AssemblyInfo.cs.
 !ifndef VERSION
-!define VERSION "1.42.2"
+!define VERSION "0.0.0"
 !endif
 !define BUILDDIR "..\Kinovea\Bin\x64\Release"
     

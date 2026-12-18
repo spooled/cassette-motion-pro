@@ -21,10 +21,17 @@ namespace CassetteMotionPro.Workspace
     public static class FitSessionReportGenerator
     {
         private const string ConfidentialNotice = "Confidential bike fit report prepared for the named client.";
-        private const string ReportVersion = "1.42.2";
+        // The product version. It is written in one place only: AssemblyVersion in Properties/AssemblyInfo.cs.
+        private static readonly string ReportVersion = ReadProductVersion();
         // Subfolder of a report package that holds fitter-only files. It is never included in the client ZIP.
         public const string FitterOnlyFolderName = "Fitter Only";
         private const string BrandLogoResourceName = "CassetteMotionPro.Brand.Logo.png";
+
+        private static string ReadProductVersion()
+        {
+            System.Version version = typeof(FitSessionReportGenerator).Assembly.GetName().Version;
+            return version == null ? "0.0.0" : version.ToString(3);
+        }
 
         private static StudioSettings ReportSettings { get { return StudioSettingsRepository.Current; } }
         private static string StudioName { get { return SettingOrDefault(ReportSettings.StudioName, "Cassette Fit Studio"); } }
