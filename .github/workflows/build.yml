@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 env:
-  VERSION: 1.42.1
+  VERSION: 1.42.2
   KINOVEA_UPSTREAM_REF: 7e7c9dcf55b6e6f0d6a7080e191a7ae9485ff3e9
 
 jobs:
@@ -207,6 +207,10 @@ jobs:
 
       - name: Build solution
         run: msbuild src/CassetteMotionPro.sln /p:Platform="x64" /p:Configuration=Release /p:AllowedReferenceRelatedFileExtensions=none /p:AllowUnsafeBlocks=true
+
+      - name: Check guided-capture measurement model
+        shell: pwsh
+        run: ./build/test-bike-measurement.ps1
 
       - name: Check session compatibility and recovery
         shell: pwsh
