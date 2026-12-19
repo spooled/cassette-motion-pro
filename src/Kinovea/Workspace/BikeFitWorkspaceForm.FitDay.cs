@@ -1306,13 +1306,14 @@ namespace CassetteMotionPro.Workspace
             text.AppendLine("Last stage: " + (string.IsNullOrWhiteSpace(currentSession.AssistedWorkflowLastStage) ? "Not recorded" : currentSession.AssistedWorkflowLastStage));
             text.AppendLine("Last autosave: " + FormatRecoveryTime(currentSession.AssistedWorkflowLastSavedUtc));
             text.AppendLine();
-            AppendRecoveryStage(text, "Intake", IsClientFlowStageReady(), "Open the client session and enter rider goals.");
-            AppendRecoveryStage(text, "Record", HasBeforeAfterVideos(), GetMissingMediaRecoveryText());
-            AppendRecoveryStage(text, "Track", HasTrackingWorkflowEvidence(), "Approve rider tracking, pedal-cycle, or tracking-quality evidence.");
-            AppendRecoveryStage(text, "Measure", HasCompleteMeasurementWorkflow(), "Complete core bike metrics and at least one rider body measurement.");
-            AppendRecoveryStage(text, "Approve", HasFitterApprovalContent(), "Choose a report image and review the summary and recommendations.");
-            AppendRecoveryStage(text, "Report", HasGeneratedClientReport(), GetReportRecoveryText());
-            AppendRecoveryStage(text, "Follow-up", HasFollowUpPlan(), "Add an adaptation plan or client follow-up entry.");
+            FitWorkflow workflow = BuildFitWorkflow();
+            AppendRecoveryStage(text, workflow, FitWorkflow.Intake, "Open the client session and enter rider goals.");
+            AppendRecoveryStage(text, workflow, FitWorkflow.Record, GetMissingMediaRecoveryText());
+            AppendRecoveryStage(text, workflow, FitWorkflow.Track, "Approve rider tracking, pedal-cycle, or tracking-quality evidence.");
+            AppendRecoveryStage(text, workflow, FitWorkflow.Measure, "Complete core bike metrics and at least one rider body measurement.");
+            AppendRecoveryStage(text, workflow, FitWorkflow.Approve, "Choose a report image and review the summary and recommendations.");
+            AppendRecoveryStage(text, workflow, FitWorkflow.Report, GetReportRecoveryText());
+            AppendRecoveryStage(text, workflow, FitWorkflow.FollowUp, "Add an adaptation plan or client follow-up entry.");
             if (!string.IsNullOrWhiteSpace(currentSession.AssistedWorkflowSkipNotes))
             {
                 text.AppendLine();
@@ -1322,10 +1323,11 @@ namespace CassetteMotionPro.Workspace
             return text.ToString();
         }
 
-        private void AppendRecoveryStage(System.Text.StringBuilder text, string stage, bool actualReady, string recovery)
+        private static void AppendRecoveryStage(System.Text.StringBuilder text, FitWorkflow workflow, string stage, string recovery)
         {
-            bool skipped = IsWorkflowStageSkipped(stage);
-            text.AppendLine((actualReady ? "✓ READY   " : skipped ? "↷ SKIPPED " : "○ CHECK   ") + stage + " — " + (actualReady ? "Completed." : skipped ? "Skipped by fitter; see note below." : recovery));
+            bool ready = workflow.IsReady(stage);
+            bool skipped = workflow.IsSkipped(stage);
+            text.AppendLine((ready ? "✓ READY   " : skipped ? "↷ SKIPPED " : "○ CHECK   ") + stage + " — " + (ready ? "Completed." : skipped ? "Skipped by fitter; see note below." : recovery));
         }
 
         private string GetMissingMediaRecoveryText()
@@ -1346,7 +1348,8 @@ namespace CassetteMotionPro.Workspace
 
         private string GetReportRecoveryText()
         {
-            if (currentSession.AssistedWorkflowReportGeneratedUtc != DateTime.MinValue && currentSession.ModifiedUtc > currentSession.AssistedWorkflowReportGeneratedUtc.AddSeconds(5))
+            if (currentSession.AssistedWorkflowReportGeneratedUtc != DateTime.MinValue &&
+                !FitWorkflow.IsReportCurrent(currentSession.AssistedWorkflowReportGeneratedUtc, currentSession.ModifiedUtc))
                 return "The session changed after the last report; preview and generate it again.";
             return "Preview and generate the approved client report.";
         }
@@ -1356,77 +1359,46 @@ namespace CassetteMotionPro.Workspace
             return utc == DateTime.MinValue ? "Not recorded" : utc.ToLocalTime().ToString("MMM d, yyyy h:mm tt");
         }
 
-        private bool IsWorkflowStageSkipped(string stage)
+        // The session as facts for the workflow rules (FitWorkflow.cs).
+        private FitWorkflow BuildFitWorkflow()
         {
-            if (currentSession == null || string.IsNullOrWhiteSpace(stage))
-                return false;
-            string token = "|" + stage + "|";
-            return (currentSession.AssistedWorkflowSkippedStages ?? string.Empty).IndexOf(token, StringComparison.OrdinalIgnoreCase) >= 0;
+            FitWorkflowFacts facts = new FitWorkflowFacts();
+            facts.HasActiveSession = HasActiveFitSession();
+            facts.HasGoals = HasFitGoals();
+            facts.HasBeforeVideo = HasMediaFile("BeforeVideoPath");
+            facts.HasAfterVideo = HasMediaFile("AfterVideoPath");
+            facts.HasSavedEvidence = HasAnySavedEvidence;
+            facts.HasTrackingEvidence = HasTrackingWorkflowEvidence();
+            facts.HasMeasurements = HasCompleteMeasurementWorkflow();
+            facts.HasFitterApproval = HasFitterApprovalContent();
+            facts.HasCurrentReport = HasGeneratedClientReport();
+            facts.HasFollowUpPlan = HasFollowUpPlan();
+            facts.SkippedStages = currentSession != null ? currentSession.AssistedWorkflowSkippedStages : string.Empty;
+            return new FitWorkflow(facts);
         }
 
-        private bool IsWorkflowStageSatisfied(string stage, bool actualReady)
+        private bool HasAnySavedEvidence()
         {
-            return actualReady || IsWorkflowStageSkipped(stage);
+            return HasAnalysisCaptureEvidence() || HasSavedSessionEvidence();
         }
 
         private void SetWorkflowStageSkipped(string stage, bool skipped, string note)
         {
-            string token = "|" + stage + "|";
-            string values = currentSession.AssistedWorkflowSkippedStages ?? string.Empty;
-            values = values.Replace(token, string.Empty);
-            if (skipped)
-                values += token;
-            currentSession.AssistedWorkflowSkippedStages = values;
-            if (skipped)
-                currentSession.AssistedWorkflowSkipNotes = ((currentSession.AssistedWorkflowSkipNotes ?? string.Empty).Trim() + Environment.NewLine + stage + ": " + note).Trim();
-            else
-                currentSession.AssistedWorkflowSkipNotes = RemoveWorkflowSkipNote(currentSession.AssistedWorkflowSkipNotes, stage);
-        }
-
-        private static string RemoveWorkflowSkipNote(string notes, string stage)
-        {
-            if (string.IsNullOrWhiteSpace(notes))
-                return string.Empty;
-            List<string> kept = new List<string>();
-            foreach (string line in notes.Split(new string[] { "\r\n", "\n" }, StringSplitOptions.None))
-            {
-                if (!line.TrimStart().StartsWith(stage + ":", StringComparison.OrdinalIgnoreCase))
-                    kept.Add(line);
-            }
-            return string.Join(Environment.NewLine, kept.ToArray()).Trim();
+            currentSession.AssistedWorkflowSkippedStages = WorkflowSkips.Set(currentSession.AssistedWorkflowSkippedStages, stage, skipped);
+            currentSession.AssistedWorkflowSkipNotes = skipped
+                ? WorkflowSkips.AddNote(currentSession.AssistedWorkflowSkipNotes, stage, note)
+                : WorkflowSkips.RemoveNote(currentSession.AssistedWorkflowSkipNotes, stage);
         }
 
         private string GetNextIncompleteWorkflowStage()
         {
-            if (!IsWorkflowStageSatisfied("Intake", IsClientFlowStageReady())) return "Intake";
-            if (!IsWorkflowStageSatisfied("Record", HasBeforeAfterVideos())) return "Record";
-            if (!IsWorkflowStageSatisfied("Track", HasTrackingWorkflowEvidence())) return "Track";
-            if (!IsWorkflowStageSatisfied("Measure", HasCompleteMeasurementWorkflow())) return "Measure";
-            if (!IsWorkflowStageSatisfied("Approve", HasFitterApprovalContent())) return "Approve";
-            if (!IsWorkflowStageSatisfied("Report", HasGeneratedClientReport())) return "Report";
-            if (!IsWorkflowStageSatisfied("Follow-up", HasFollowUpPlan())) return "Follow-up";
-            return "Dashboard";
+            return BuildFitWorkflow().NextIncompleteStage;
         }
 
         private string GetAssistedFitWorkflowProgressText()
         {
-            int ready = 0;
-            if (IsWorkflowStageSatisfied("Intake", IsClientFlowStageReady())) ready++;
-            if (IsWorkflowStageSatisfied("Record", HasBeforeAfterVideos())) ready++;
-            if (IsWorkflowStageSatisfied("Track", HasTrackingWorkflowEvidence())) ready++;
-            if (IsWorkflowStageSatisfied("Measure", HasCompleteMeasurementWorkflow())) ready++;
-            if (IsWorkflowStageSatisfied("Approve", HasFitterApprovalContent())) ready++;
-            if (IsWorkflowStageSatisfied("Report", HasGeneratedClientReport())) ready++;
-            if (IsWorkflowStageSatisfied("Follow-up", HasFollowUpPlan())) ready++;
-
-            return "ASSISTED FIT  " + ready.ToString() + "/7 complete · " +
-                FormatCompactReadiness("Intake", IsWorkflowStageSatisfied("Intake", IsClientFlowStageReady())) + "  " +
-                FormatCompactReadiness("Record", IsWorkflowStageSatisfied("Record", HasBeforeAfterVideos())) + "  " +
-                FormatCompactReadiness("Track", IsWorkflowStageSatisfied("Track", HasTrackingWorkflowEvidence())) + "  " +
-                FormatCompactReadiness("Measure", IsWorkflowStageSatisfied("Measure", HasCompleteMeasurementWorkflow())) + "  " +
-                FormatCompactReadiness("Approve", IsWorkflowStageSatisfied("Approve", HasFitterApprovalContent())) + "  " +
-                FormatCompactReadiness("Report", IsWorkflowStageSatisfied("Report", HasGeneratedClientReport())) + "  " +
-                FormatCompactReadiness("Follow-up", IsWorkflowStageSatisfied("Follow-up", HasFollowUpPlan()));
+            FitWorkflow workflow = BuildFitWorkflow();
+            return "ASSISTED FIT  " + workflow.SatisfiedCount + "/" + workflow.StageCount + " complete · " + workflow.SnapshotText;
         }
 
         private string GetActiveSaveTargetShortText()
@@ -1479,73 +1451,43 @@ namespace CassetteMotionPro.Workspace
 
         private string GetNextFitDayHint()
         {
-            if (currentSession == null || string.IsNullOrWhiteSpace(currentSession.StorageFolderName))
-                return "Next best step: click + New Session on the left or choose an existing session, then Save before opening Video Studio.";
-            if (!HasFitGoals() && !IsWorkflowStageSkipped("Intake"))
-                return "Next best step: enter rider goals before you start making fit changes.";
-            if (!HasMediaFile("BeforeVideoPath") && !IsWorkflowStageSkipped("Record"))
-                return "Next best step: record or save the Before video.";
-            if (!HasMediaFile("AfterVideoPath") && !IsWorkflowStageSkipped("Record"))
-                return "Next best step: record or save the After video.";
-            if (!HasAnalysisCaptureEvidence() && !HasSavedSessionEvidence() && !IsWorkflowStageSkipped("Record"))
-                return "Next best step: save useful Before / After / Dual evidence from Video Studio.";
-            if (!HasTrackingWorkflowEvidence() && !IsWorkflowStageSkipped("Track"))
-                return "Next best step: review rider tracking and approve the useful joint points or pedal-cycle evidence.";
-            if (!HasCompleteMeasurementWorkflow() && !IsWorkflowStageSkipped("Measure"))
-                return "Next best step: complete the bike and rider measurements, then run the accuracy review.";
-            if (!HasFitterApprovalContent() && !IsWorkflowStageSkipped("Approve"))
-                return "Next best step: review the fit findings and recommendations, then approve the client story.";
-            if (!HasGeneratedClientReport() && !IsWorkflowStageSkipped("Report"))
-                return "Next best step: preview and generate the client report.";
-            if (!HasFollowUpPlan() && !IsWorkflowStageSkipped("Follow-up"))
-                return "Next best step: add the adaptation or follow-up plan for this client.";
-            return "Complete: the fit has intake, media, tracking, measurements, approval, report, and follow-up.";
+            switch (BuildFitWorkflow().NextStep)
+            {
+                case FitWorkflowStep.OpenSession:
+                    return "Next best step: click + New Session on the left or choose an existing session, then Save before opening Video Studio.";
+                case FitWorkflowStep.EnterGoals:
+                    return "Next best step: enter rider goals before you start making fit changes.";
+                case FitWorkflowStep.RecordBefore:
+                    return "Next best step: record or save the Before video.";
+                case FitWorkflowStep.RecordAfter:
+                    return "Next best step: record or save the After video.";
+                case FitWorkflowStep.SaveEvidence:
+                    return "Next best step: save useful Before / After / Dual evidence from Video Studio.";
+                case FitWorkflowStep.TrackRider:
+                    return "Next best step: review rider tracking and approve the useful joint points or pedal-cycle evidence.";
+                case FitWorkflowStep.Measure:
+                    return "Next best step: complete the bike and rider measurements, then run the accuracy review.";
+                case FitWorkflowStep.Approve:
+                    return "Next best step: review the fit findings and recommendations, then approve the client story.";
+                case FitWorkflowStep.GenerateReport:
+                    return "Next best step: preview and generate the client report.";
+                case FitWorkflowStep.AddFollowUp:
+                    return "Next best step: add the adaptation or follow-up plan for this client.";
+                default:
+                    return "Complete: the fit has intake, media, tracking, measurements, approval, report, and follow-up.";
+            }
         }
 
         private string GetFitDayReadinessText()
         {
-            int ready = 0;
-            const int total = 7;
-
-            if (IsWorkflowStageSatisfied("Intake", IsClientFlowStageReady()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Record", HasBeforeAfterVideos()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Track", HasTrackingWorkflowEvidence()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Measure", HasCompleteMeasurementWorkflow()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Approve", HasFitterApprovalContent()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Report", HasGeneratedClientReport()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Follow-up", HasFollowUpPlan()))
-                ready++;
-
-            return "Ready check: " + ready + "/" + total + " complete";
+            FitWorkflow workflow = BuildFitWorkflow();
+            return "Ready check: " + workflow.SatisfiedCount + "/" + workflow.StageCount + " complete";
         }
 
         private string GetGuidedFitDayStageText()
         {
-            int ready = 0;
-            const int total = 7;
-
-            if (IsWorkflowStageSatisfied("Intake", IsClientFlowStageReady()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Record", HasBeforeAfterVideos()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Track", HasTrackingWorkflowEvidence()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Measure", HasCompleteMeasurementWorkflow()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Approve", HasFitterApprovalContent()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Report", HasGeneratedClientReport()))
-                ready++;
-            if (IsWorkflowStageSatisfied("Follow-up", HasFollowUpPlan()))
-                ready++;
-
-            return "Roadmap: " + ready + "/" + total + " steps ready";
+            FitWorkflow workflow = BuildFitWorkflow();
+            return "Roadmap: " + workflow.SatisfiedCount + "/" + workflow.StageCount + " steps ready";
         }
 
         private bool HasActiveFitSession()
@@ -1592,9 +1534,7 @@ namespace CassetteMotionPro.Workspace
             {
                 string folder = GetSessionReportsFolderPath();
                 bool hasReport = Directory.Exists(folder) && Directory.GetFiles(folder, "*.html", SearchOption.TopDirectoryOnly).Length > 0;
-                bool currentEnough = currentSession.AssistedWorkflowReportGeneratedUtc != DateTime.MinValue &&
-                    currentSession.ModifiedUtc <= currentSession.AssistedWorkflowReportGeneratedUtc.AddSeconds(5);
-                return hasReport && currentEnough;
+                return hasReport && FitWorkflow.IsReportCurrent(currentSession.AssistedWorkflowReportGeneratedUtc, currentSession.ModifiedUtc);
             }
             catch
             {
@@ -1624,7 +1564,7 @@ namespace CassetteMotionPro.Workspace
 
         private bool IsVideoFlowStageReady()
         {
-            return HasBeforeAfterVideos() && (HasAnalysisCaptureEvidence() || HasSavedSessionEvidence());
+            return HasBeforeAfterVideos() && HasAnySavedEvidence();
         }
 
         private string GetVideoFlowDetail()
@@ -1635,7 +1575,7 @@ namespace CassetteMotionPro.Workspace
                 return "Save or choose the Before video.";
             if (!HasMediaFile("AfterVideoPath"))
                 return "Save or choose the After video.";
-            if (!HasAnalysisCaptureEvidence() && !HasSavedSessionEvidence())
+            if (!HasAnySavedEvidence())
                 return "Save Before / After / Dual evidence.";
             return "Video evidence is ready.";
         }
@@ -1690,18 +1630,7 @@ namespace CassetteMotionPro.Workspace
 
         private string GetReadinessSnapshotText()
         {
-            return FormatCompactReadiness("Intake", IsWorkflowStageSatisfied("Intake", IsClientFlowStageReady())) + "  " +
-                FormatCompactReadiness("Record", IsWorkflowStageSatisfied("Record", HasBeforeAfterVideos())) + "  " +
-                FormatCompactReadiness("Track", IsWorkflowStageSatisfied("Track", HasTrackingWorkflowEvidence())) + "  " +
-                FormatCompactReadiness("Measure", IsWorkflowStageSatisfied("Measure", HasCompleteMeasurementWorkflow())) + "  " +
-                FormatCompactReadiness("Approve", IsWorkflowStageSatisfied("Approve", HasFitterApprovalContent())) + "  " +
-                FormatCompactReadiness("Report", IsWorkflowStageSatisfied("Report", HasGeneratedClientReport())) + "  " +
-                FormatCompactReadiness("Follow-up", IsWorkflowStageSatisfied("Follow-up", HasFollowUpPlan()));
-        }
-
-        private static string FormatCompactReadiness(string label, bool ready)
-        {
-            return (ready ? "✓ " : "□ ") + label;
+            return BuildFitWorkflow().SnapshotText;
         }
 
         private bool HasSavedSessionEvidence()
@@ -1956,8 +1885,9 @@ namespace CassetteMotionPro.Workspace
             string folderActionText;
             Action folderAction;
             Color color;
+            FitWorkflowStep step = BuildFitWorkflow().NextStep;
 
-            if (!HasActiveFitSession())
+            if (step == FitWorkflowStep.OpenSession)
             {
                 message = "Next best step: click + New Session on the left, enter session details, then Save. That unlocks Before / After / Dual saving.";
                 actionText = "Open Session";
@@ -1966,7 +1896,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = SelectFitSessionStart;
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if (!HasFitGoals() && !IsWorkflowStageSkipped("Intake"))
+            else if (step == FitWorkflowStep.EnterGoals)
             {
                 message = "Next best step: enter rider goals first. This keeps the fit focused before you start changing the bike.";
                 actionText = "Open Goals";
@@ -1975,10 +1905,9 @@ namespace CassetteMotionPro.Workspace
                 folderAction = delegate { SelectWorkspaceTab("Client Files"); };
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if ((!HasMediaFile("BeforeVideoPath") || !HasMediaFile("AfterVideoPath")) && !IsWorkflowStageSkipped("Record"))
+            else if (step == FitWorkflowStep.RecordBefore || step == FitWorkflowStep.RecordAfter)
             {
-                bool beforeMissing = !HasMediaFile("BeforeVideoPath");
-                string viewName = beforeMissing ? "Before" : "After";
+                string viewName = step == FitWorkflowStep.RecordBefore ? "Before" : "After";
                 message = "Next best step: record or save the " + viewName + " video into this client's folder.";
                 actionText = "Record / Analyze";
                 action = SaveAndSelectVideos;
@@ -1986,7 +1915,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = delegate { OpenClientFolder(GetSessionVideoViewFolderPath(viewName), viewName + " videos"); };
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if (!HasAnalysisCaptureEvidence() && !HasSavedSessionEvidence() && !IsWorkflowStageSkipped("Record"))
+            else if (step == FitWorkflowStep.SaveEvidence)
             {
                 message = "Next best step: review the saved videos in Video Studio, then save the best images/videos as Before, After, or Dual evidence.";
                 actionText = "Review Evidence";
@@ -1995,7 +1924,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = OpenAnalysisCapturesFolder;
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if (!HasTrackingWorkflowEvidence() && !IsWorkflowStageSkipped("Track"))
+            else if (step == FitWorkflowStep.TrackRider)
             {
                 message = "Next best step: track the rider, review a short clip or pedal cycle, and approve the useful joint points.";
                 actionText = "Rider Tracking";
@@ -2004,7 +1933,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = OpenAnalysisCapturesFolder;
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if (!HasCompleteMeasurementWorkflow() && !IsWorkflowStageSkipped("Measure"))
+            else if (step == FitWorkflowStep.Measure)
             {
                 message = "Next best step: complete the bike metrics and rider body measurements, then run the calibration accuracy test when needed.";
                 actionText = "Measurements";
@@ -2013,7 +1942,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = delegate { OpenClientFolder(GetSessionRecordFolderPath(), "Session record"); };
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if (!HasFitterApprovalContent() && !IsWorkflowStageSkipped("Approve"))
+            else if (step == FitWorkflowStep.Approve)
             {
                 message = "Next best step: review measurements and evidence, then approve or edit the fit recommendations.";
                 actionText = "Fitter Approval";
@@ -2022,7 +1951,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = delegate { OpenClientFolder(GetSessionReportImagesFolderPath(), "Report images"); };
                 color = Color.FromArgb(181, 118, 35);
             }
-            else if (!HasGeneratedClientReport() && !IsWorkflowStageSkipped("Report"))
+            else if (step == FitWorkflowStep.GenerateReport)
             {
                 message = "Next best step: preview the approved client story and generate the report.";
                 actionText = "Preview Report";
@@ -2031,7 +1960,7 @@ namespace CassetteMotionPro.Workspace
                 folderAction = delegate { OpenClientFolder(GetSessionReportsFolderPath(), "Reports"); };
                 color = Color.FromArgb(60, 145, 76);
             }
-            else if (!HasFollowUpPlan() && !IsWorkflowStageSkipped("Follow-up"))
+            else if (step == FitWorkflowStep.AddFollowUp)
             {
                 message = "Next best step: add the rider's adaptation plan or schedule a follow-up check-in.";
                 actionText = "Add Follow-up";

@@ -225,6 +225,7 @@
     <Compile Include="Workspace\PositionCaptureForm.cs" />
     <Compile Include="Workspace\BikeFitGeometry.cs" />
     <Compile Include="Workspace\BikeMeasurementModel.cs" />
+    <Compile Include="Workspace\FitWorkflow.cs" />
     <Compile Include="Workspace\BikeSizing.cs" />
     <Compile Include="Workspace\FrameFinder.cs" />
     <Compile Include="Workspace\BikeSizingForm.cs">
