@@ -5,7 +5,11 @@ Cassette Motion Pro is professional bike fitting software built on the
 keeps bike-fit-specific code and branding isolated so upstream Kinovea updates
 can be incorporated with minimal changes to the playback and annotation engine.
 
-## Current milestone: 1.42.3 One place for the version number
+## Current milestone: 1.42.4 Workspace window split into one file per stage
+
+1.42.4 splits the 11,000-line workspace window (`BikeFitWorkspaceForm.cs`) into one file per workspace stage: Fit Day, Client, Video, Measurements, Report, and session save/load, with the shared layout left in `BikeFitWorkspaceForm.cs`. The code was moved without changes and in its original order, and a check confirmed the pieces put back together match the original exactly, so nothing changes for the fitter. Changes to one stage now touch a file of 600–2,200 lines instead of one 11,000-line file. 1.42.3 kept the version number in one place.
+
+### Previous milestone: 1.42.3 One place for the version number
 
 1.42.3 keeps the version number in one place: `AssemblyVersion` in `src/Kinovea/Properties/AssemblyInfo.cs`. The build reads it from there for the installer, the portable ZIP and the artifact names, and the report footer and package manifest read it from the program itself. A release now changes `AssemblyInfo.cs` and this milestone paragraph, not six files. Nothing changes for the fitter. 1.42.2 moved the guided-capture measurement calculation into `BikeMeasurementModel.cs` and tested it in CI.
 
