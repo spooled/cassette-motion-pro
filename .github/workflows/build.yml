@@ -223,6 +223,10 @@ jobs:
         shell: pwsh
         run: ./build/test-bike-measurement.ps1
 
+      - name: Check Fit Day workflow rules
+        shell: pwsh
+        run: ./build/test-fit-workflow.ps1
+
       - name: Check session compatibility and recovery
         shell: pwsh
         run: ./build/test-fit-session-readiness.ps1

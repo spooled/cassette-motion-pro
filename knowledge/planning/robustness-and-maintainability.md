@@ -40,5 +40,5 @@ See `knowledge/architecture/ADR/CMP-0002-single-version-source.md`.
 See `knowledge/architecture/ADR/CMP-0003-workspace-form-split.md`.
 
 - Step 1 (done): one `partial` file for each stage. The code did not change.
-- Step 2: move the readiness and next-step rules into a pure class with `Add-Type` tests.
+- Step 2 (done in cycle 4, CMP-0004): the readiness and next-step rules are in `FitWorkflow.cs`, with tests.
 - Step 3: move one stage at a time into a `UserControl`. Start with the stage that uses the fewest shared fields.
